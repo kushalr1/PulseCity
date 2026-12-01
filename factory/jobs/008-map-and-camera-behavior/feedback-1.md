@@ -1,3 +1,0 @@
-# Feedback 1 — iPhone-only acceptance for now
-
-Owner decision (2026-11-27): Task 8 device review is iPhone-only. Android is out of current acceptance and must be recorded as a later Android follow-up, not as a blocker for this job. Preserve cross-platform implementation and Google Maps Android behavior in code; do not remove it. Review the supplied `WhatsApp Video 2026-11-27 at 12.59.46.mp4` as iPhone evidence. Only mark cases PASS when the recording visibly proves them; leave unshown behavior MANUAL for a focused iPhone retest. Do not make code changes unless the iPhone review identifies an implementation defect.

@@ -1,8 +1,0 @@
-# Intake — Home mood transition latency
-
-- **Target:** `src/providers/city-world-mood-provider.tsx`, `src/features/home/presentation/home-screen.tsx`, `src/features/home/presentation/city-scene.tsx`, and `src/features/home/application/scene-transition-opacity.ts`; focused tests and QA notes as needed.
-- **Expected:** Tapping a Home mood starts visible scene/window-light change no later than the first frame after chip feedback. Cross-fade still takes about 800 ms with `easeInOutCubic`; no pause/freeze, flash, or jump. Keep shared Home/City World mood behavior and current confirmed City World open/close flow.
-- **Evidence to resolve:** Previous job 002 reported React commit stalls in dev (5–9 frames) and a production recording with a 14-frame fade freeze; current `docs/HANDOFF.md` reports about 0.4 s tap-to-fade in Expo Go. Treat cause as unproven: profile/measure the current code before changing it.
-- **Checks:** `npm test`; `npx tsc --noEmit`; `npm run lint`; record Home mood changes with the iPhone 16e simulator (`09AE1D69-2F61-48F0-8785-B7077E793360`) using `xcrun simctl io booted recordVideo`. Compare dev and `--no-dev --minify` recordings if the simulator setup allows.
-- **Off-limits:** Preserve existing dirty Claude work. Do not reset, clean, commit, push, stash, checkout, or change branches. Keep scope to Home mood-transition latency/freeze; do not change City World opening, Surprise Me, Map, or other screens.
-- **Approved references:** Pass 3/5/6/9 specs in `docs/specs/`; mood and window-light transition must stay 800 ms, shared-progress, progressive, and reduced-motion aware.
