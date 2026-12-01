@@ -67,19 +67,19 @@ export const designTokens = {
     minimumTouchTarget: 44,
     contentMaxWidth: 720,
   },
-  /** Existing theme values kept here until current screens migrate. */
+  /** Legacy aliases mapped to the app-wide light palette. */
   compatibility: {
     colors: {
-      background: '#101020',
-      surface: '#19192B',
-      surfaceRaised: '#222238',
-      border: '#303047',
-      text: '#F7F5FF',
-      textMuted: '#A2A0B7',
+      background: '#F5F6F8',
+      surface: '#FFFFFF',
+      surfaceRaised: '#EEF1F4',
+      border: '#E3E6EB',
+      text: '#0E1726',
+      textMuted: '#667085',
       lilac: '#A970FF',
-      pink: '#FF79B0',
-      mint: '#55DCC1',
-      amber: '#FFC66D',
+      pink: '#D9468A',
+      mint: '#0B7A69',
+      amber: '#785000',
     },
     spacing: { xs: 6, sm: 10, md: 16, lg: 24, xl: 32, xxl: 48 },
     lightColors: {

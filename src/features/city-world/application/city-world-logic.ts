@@ -3,6 +3,10 @@ import { fullSceneSets, type FullSceneSet } from '../full-scene-assets';
 
 const healthCategories = new Set(['Pharmacy', 'Hospitals', 'Clinics & Doctors', 'Diagnostic Labs', 'Pet Clinics']);
 
+export function resolveRealMapArea(selectedDistrictId: string | null, surpriseDistrictId: string | null, selectedAreaName: string) {
+  return selectedDistrictId ?? surpriseDistrictId ?? selectedAreaName;
+}
+
 export function getFullSceneAssets(theme: 'city' | 'winter', mood: PlaceMood): FullSceneSet {
   const set = fullSceneSets[`full/${theme}/${mood}`];
   if (!set) throw new Error(`Missing full City World artwork for ${theme}/${mood}`);
@@ -23,6 +27,7 @@ export function resolveFullMoodTransition(from: FullSceneSelection, targetTheme:
 
 export function getSurpriseCandidate(places: Place[], mood: PlaceMood, random = Math.random): Place | null {
   const eligible = places.filter((place) => place.kind === 'demo'
+    && place.city === 'Gurugram'
     && !healthCategories.has(place.category)
     && place.moods.includes(mood));
   if (!eligible.length) return null;

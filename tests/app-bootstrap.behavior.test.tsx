@@ -4,11 +4,44 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 import { AppText } from '@/components/ui/app-text';
-import { loadAppBootstrapState } from '@/providers/app-bootstrap';
+import { loadAppBootstrapState, mergeHydratedBootstrapState } from '@/providers/app-bootstrap';
 import { AppBootstrapProvider, useAppBootstrap } from '@/providers/app-bootstrap-provider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { decodeStoredAppState } from '@/features/storage/storage-schema';
 
 describe('app bootstrap', () => {
+  test('migrates version 1 data without losing existing saves or preferences', () => {
+    const migrated = decodeStoredAppState(JSON.stringify({
+      version: 1,
+      selectedArea: { name: 'Sector 29', city: 'Gurugram' },
+      demoSignedIn: true,
+      theme: 'winter',
+      savedPlaces: [{ id: 'place-1', savedAt: '2026-11-26T10:00:00Z', cached: { name: 'Cafe', category: 'Cafés', area: 'Sector 29' } }],
+      savedEvents: [{ id: 'event-1', savedAt: '2026-11-26T10:00:00Z', cached: { name: 'Music', dateTime: 'Tomorrow · 8:00 PM', venue: 'Room' } }],
+    }));
+    expect(migrated.version).toBe(2);
+    expect(migrated.savedPlaces.map(({ id }) => id)).toEqual(['place-1']);
+    expect(migrated.savedEvents.map(({ id }) => id)).toEqual(['event-1']);
+    expect(migrated.notificationPreferences).toEqual({ forYouEnabled: false, forYouCategories: [] });
+    expect(migrated.eventReminders).toEqual([]);
+  });
+
+  test('late hydration merges pending notification preferences and reminder records', () => {
+    const hydrated = {
+      selectedArea: { name: 'Sector 29', city: 'Gurugram' }, savedPlaceIds: [], savedEventIds: ['old'],
+      savedPlaces: [], savedEvents: [{ id: 'old', savedAt: '2026-11-26T10:00:00Z', cached: { name: 'Old', dateTime: 'Today · 8:00 PM', venue: 'Room' } }],
+      demoSignedIn: false, theme: 'city' as const,
+      notificationPreferences: { forYouEnabled: false, forYouCategories: [] },
+      eventReminders: [{ eventId: 'old', notificationId: 'n-old', scheduledAt: '2026-11-27T20:00:00Z', cached: { name: 'Old', dateTime: 'Today · 8:00 PM', venue: 'Room' }, read: true }],
+    };
+    const merged = mergeHydratedBootstrapState(hydrated, {
+      notificationPreferences: { forYouEnabled: true, forYouCategories: ['Music'] },
+      eventReminders: [{ eventId: 'new', notificationId: 'n-new', scheduledAt: '2026-11-28T20:00:00Z', cached: { name: 'New', dateTime: 'Tomorrow · 8:00 PM', venue: 'Hall' }, read: false }],
+    });
+    expect(merged.notificationPreferences).toEqual({ forYouEnabled: true, forYouCategories: ['Music'] });
+    expect(merged.eventReminders.map(({ eventId }) => eventId).sort()).toEqual(['new', 'old']);
+  });
+
   test('uses safe defaults and logs when storage hydration fails', async () => {
     const error = new Error('storage unavailable');
     const logger = jest.fn();
@@ -79,6 +112,7 @@ describe('app bootstrap', () => {
     expect(saved.theme).toBe('winter');
     expect(saved.savedPlaces.map((place: { id: string }) => place.id).sort()).toEqual(['new', 'old']);
     expect(saved.savedEvents.map((event: { id: string }) => event.id)).toEqual(['event-1']);
+    expect(saved.version).toBe(2);
     log.mockRestore();
   });
 

@@ -1,8 +1,8 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Image } from 'expo-image';
-import { useIsFocused } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { AppText } from '@/components/ui/app-text';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,13 +13,13 @@ import { AreaPickerSheet } from '@/features/location/area-picker-sheet';
 import { requestCurrentLocation } from '@/features/location/current-location';
 import { useAppBootstrap } from '@/providers/app-bootstrap-provider';
 import { CityScene } from './city-scene';
+import { QA_MOOD_SCRIPTS_ENABLED, runQaMoodScript } from '../application/qa-mood-script';
 import { distanceKm, getHomePreviewDistricts, getNearbyPlaces, getTonightPicks, sortCollectionsByMood } from '@/features/home/application/home-place-selection';
 import { eventDateLabel, getUpcomingHomeEvents, homeEvents } from '@/features/home/domain/home-events';
 import { homeCollections } from '@/features/home/domain/home-collections';
 import type { PlaceMood } from '@/features/places/domain/place';
 import { PlaceIllustration } from '@/features/places/presentation/place-illustration';
 import { useCityWorldMood } from '@/providers/city-world-mood-provider';
-import { useCityWorldTransition } from '@/providers/city-world-transition-provider';
 import { preloadFullMoodSet, preloadHomeMoodSets } from '../application/scene-preloader';
 import { isSurfaceVisible } from '../application/home-surface-visibility';
 import { getLightsDebugBadgeLabel, resolveLightsDebugMode } from '../application/window-light-debug-mode';
@@ -34,6 +34,8 @@ type HomeEssential = {
   color: string;
 };
 
+// Longer than the native push slide (~150-200 ms) so the scene pause lands after the transition.
+const SCENE_PAUSE_DELAY_MS = 450;
 const palette = designTokens.compatibility.colors;
 const defaultSelectedArea = { name: 'Sector 29', city: 'Gurugram', latitude: undefined, longitude: undefined };
 const lightsDebugMode = resolveLightsDebugMode(
@@ -57,27 +59,31 @@ type HomeScreenProps = {
   onPlacePress: (id: string) => void;
   onCityWorldPress?: () => void;
   onSurprisePress?: () => void;
+  onEventsPress?: () => void;
+  onNotificationsPress?: () => void;
+  onAllCategoriesPress?: () => void;
 };
 
-export default function HomeScreen({ onSavedPress, onExplorePress, onPlacePress, onCityWorldPress, onSurprisePress }: HomeScreenProps) {
+export default function HomeScreen({ onSavedPress, onExplorePress, onPlacePress, onCityWorldPress, onSurprisePress, onEventsPress, onNotificationsPress, onAllCategoriesPress }: HomeScreenProps) {
   const { places, loading, isSaved, toggleSaved } = usePlaces();
   const { state: bootstrapState, updateState } = useAppBootstrap();
   const selectedArea = bootstrapState?.selectedArea ?? defaultSelectedArea;
   const [areaPickerVisible, setAreaPickerVisible] = useState(false);
   const [areaPickerMessage, setAreaPickerMessage] = useState<string | undefined>();
   const [comingSoon, setComingSoon] = useState(false);
+  const [homeNow, setHomeNow] = useState(() => new Date());
   const [locationLoading, setLocationLoading] = useState(false);
   const [appearanceVisible, setAppearanceVisible] = useState(false);
   const { mood, beginMoodTransition } = useCityWorldMood();
-  const transition = useCityWorldTransition();
   const theme = bootstrapState?.theme ?? 'city';
   const origin = useMemo(() => areaCoordinates(selectedArea), [selectedArea]);
   const tonightPicks = useMemo(() => getTonightPicks(places, mood, origin).slice(0, 3), [mood, origin, places]);
   const previewDistricts = useMemo(() => getHomePreviewDistricts(places, mood), [mood, places]);
   const nearbyPlaces = useMemo(() => getNearbyPlaces(places, origin, 4), [origin, places]);
-  const upcomingEvents = useMemo(() => getUpcomingHomeEvents(homeEvents), []);
+  const upcomingEvents = useMemo(() => getUpcomingHomeEvents(homeEvents, 3, homeNow), [homeNow]);
   const orderedCollections = useMemo(() => sortCollectionsByMood(homeCollections, mood), [mood]);
   const openExploreAll = useCallback(() => onExplorePress(''), [onExplorePress]);
+  const openAllCategories = useCallback(() => onAllCategoriesPress ? onAllCategoriesPress() : onExplorePress(''), [onAllCategoriesPress, onExplorePress]);
   const openAreaPicker = useCallback(() => {
     setAreaPickerMessage(undefined);
     setComingSoon(false);
@@ -85,7 +91,21 @@ export default function HomeScreen({ onSavedPress, onExplorePress, onPlacePress,
   }, []);
   const openAppearance = useCallback(() => setAppearanceVisible(true), []);
   const insets = useSafeAreaInsets();
-  const isFocused = useIsFocused();
+  // useIsFocused() re-rendered the whole screen the instant a route was pushed, costing the native slide its
+  // first frames. useFocusEffect cleanup runs at blur without a render; the scene pause is deferred until the push has finished.
+  const [isFocused, setIsFocused] = useState(true);
+  const pauseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useFocusEffect(useCallback(() => {
+    clearTimeout(pauseTimer.current);
+    setIsFocused(true);
+    setHomeNow(new Date());
+    const refreshTimer = setInterval(() => setHomeNow(new Date()), 60_000);
+    return () => {
+      clearInterval(refreshTimer);
+      pauseTimer.current = setTimeout(() => setIsFocused(false), SCENE_PAUSE_DELAY_MS);
+    };
+  }, []));
+  useEffect(() => () => clearTimeout(pauseTimer.current), []);
   const scrollY = useSharedValue(0);
   const viewportHeight = useSharedValue(0);
   const heroTop = useSharedValue(0);
@@ -128,23 +148,12 @@ export default function HomeScreen({ onSavedPress, onExplorePress, onPlacePress,
     return () => { active = false; };
   }, [theme]);
 
-  const cityWorldFrameRef = useRef<ComponentRef<typeof View>>(null);
-  const openCityWorld = () => {
+  // Approved v2.3: City World is a native full-screen modal that slides up with the full scene
+  // drawn from its first frame. Wait briefly for the set preloaded on press-in, then navigate.
+  const openCityWorld = async () => {
     if (!onCityWorldPress) return;
-    const frame = cityWorldFrameRef.current;
-    if (!frame || typeof frame.measureInWindow !== 'function') { onCityWorldPress(); return; }
-    let navigated = false;
-    const navigate = () => {
-      if (navigated) return;
-      navigated = true;
-      onCityWorldPress();
-    };
-    const fallback = setTimeout(navigate, 120);
-    frame.measureInWindow((x, y, width, height) => {
-      clearTimeout(fallback);
-      if (width > 0 && height > 0) transition.begin({ x, y, width, height });
-      setTimeout(navigate, 16);
-    });
+    await Promise.race([preloadFullMoodSet(theme, mood), new Promise((resolve) => setTimeout(resolve, 400))]);
+    onCityWorldPress();
   };
   const prepareCityWorld = () => { void preloadFullMoodSet(theme, mood); };
 
@@ -160,7 +169,11 @@ export default function HomeScreen({ onSavedPress, onExplorePress, onPlacePress,
       >
         <View testID="home-hero-container" onLayout={(event) => { heroTop.value = event.nativeEvent.layout.y; heroHeight.value = event.nativeEvent.layout.height; syncSceneVisibility(); }} style={[styles.hero, { height: insets.top + 196 }]}>
           <CityScene name="hero" active={sceneVisibility.hero} focused={isFocused} testID="home-hero" theme={theme} mood={mood} />
-          <HeroHeader city={selectedArea.city} area={selectedArea.name} topInset={insets.top} onAreaPress={openAreaPicker} onAppearancePress={openAppearance} onSavedPress={onSavedPress} />
+          {QA_MOOD_SCRIPTS_ENABLED ? <>
+            <Pressable testID="qa-mood-retarget" accessibilityLabel="QA mood retarget script" onPress={() => runQaMoodScript('retarget', beginMoodTransition)} style={[styles.qaTrigger, { top: insets.top + 4, left: 4 }]} />
+            <Pressable testID="qa-mood-rapid" accessibilityLabel="QA mood rapid taps script" onPress={() => runQaMoodScript('rapid', beginMoodTransition)} style={[styles.qaTrigger, { top: insets.top + 4, left: 44 }]} />
+          </> : null}
+          <HeroHeader city={selectedArea.city} area={selectedArea.name} topInset={insets.top} onAreaPress={openAreaPicker} onAppearancePress={openAppearance} onSavedPress={onSavedPress} onNotificationsPress={onNotificationsPress} unreadNotifications={(bootstrapState?.eventReminders ?? []).some((item) => !item.read)} />
           {lightsDebugMode ? <View pointerEvents="none" testID="window-lights-debug-badge" style={[styles.lightsDebugBadge, { top: insets.top + 4 }]}><Text style={styles.lightsDebugBadgeText}>{getLightsDebugBadgeLabel(lightsDebugMode)}</Text></View> : null}
         </View>
 
@@ -181,10 +194,10 @@ export default function HomeScreen({ onSavedPress, onExplorePress, onPlacePress,
 
         <View onLayout={(event) => { bodyTop.value = event.nativeEvent.layout.y; syncSceneVisibility(); }} style={styles.body}>
           <View testID="home-body-content" onLayout={(event) => { bodyContentTop.value = event.nativeEvent.layout.y; syncSceneVisibility(); }} style={styles.bodyContent}>
-            <EssentialsSection onExplorePress={onExplorePress} />
+            <EssentialsSection onExplorePress={onExplorePress} onAllCategoriesPress={openAllCategories} />
 
             <View onLayout={(event) => { previewTop.value = event.nativeEvent.layout.y; previewHeight.value = event.nativeEvent.layout.height; syncSceneVisibility(); }} style={styles.cityWorld} testID="city-world-card">
-              <Pressable ref={cityWorldFrameRef} accessibilityRole="button" accessibilityLabel="Open City World" onPressIn={prepareCityWorld} onPress={() => { void openCityWorld(); }} style={styles.cityWorldScene}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Open City World" onPressIn={prepareCityWorld} onPress={() => { void openCityWorld(); }} style={styles.cityWorldScene}>
                 <CityScene name="preview" active={sceneVisibility.preview} focused={isFocused} testID="city-world" theme={theme} mood={mood} />
                 <View style={styles.cityWorldTop}><View style={styles.cityWorldCopy}>
                   <AppText style={styles.cityWorldEyebrow}>LATER TODAY · {moodLabel(mood).toUpperCase()}</AppText>
@@ -215,7 +228,13 @@ export default function HomeScreen({ onSavedPress, onExplorePress, onPlacePress,
             </View>
 
             <NearbySection items={nearbyPlaces} area={selectedArea.name} onPlacePress={onPlacePress} onSeeAll={openExploreAll} />
-            <EventsSection events={upcomingEvents} onEventPress={openExploreAll} />
+            <EventsSection events={upcomingEvents} onEventPress={onEventsPress ?? openExploreAll} savedIds={bootstrapState?.savedEventIds ?? []} onToggleSave={async (event) => {
+              if (!bootstrapState) return;
+              const saved = bootstrapState.savedEvents.some((item) => item.id === event.id);
+              const savedEvents = saved ? bootstrapState.savedEvents.filter((item) => item.id !== event.id) : [...bootstrapState.savedEvents, { id: event.id, savedAt: new Date().toISOString(), cached: { name: event.title, dateTime: `${event.daysFromNow === 0 ? 'Today' : event.daysFromNow === 1 ? 'Tomorrow' : `In ${event.daysFromNow} days`} · ${event.time}`, venue: event.venue } }];
+              const persisted = await updateState({ savedEvents, savedEventIds: savedEvents.map((item) => item.id) });
+              if (!persisted) Alert.alert('Could not confirm save', 'The event is saved for this visit, but device storage did not confirm the change.');
+            }} />
             <CollectionsSection collections={orderedCollections} onOpen={openExploreAll} />
           </View>
         </View>
@@ -304,6 +323,7 @@ const styles = StyleSheet.create({
   },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 20 },
   headerActions: { flexDirection: 'row', gap: 8 },
+  unreadDot: { position: 'absolute', top: 9, right: 9, width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF7DB0', borderWidth: 1, borderColor: '#102235' },
   location: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   locationIcon: {
     width: 42,
@@ -458,6 +478,8 @@ const styles = StyleSheet.create({
   sectionTitleCopy: { flex: 1 },
   sectionSubtitle: { color: designTokens.color.textSecondary, fontSize: 14, lineHeight: 20, marginTop: 3 },
   placeRow: { gap: designTokens.spacing.sm, paddingBottom: designTokens.spacing.xs },
+  // QA hook only (dev / EXPO_PUBLIC_QA_MOOD=1): near-invisible corner buttons.
+  qaTrigger: { position: 'absolute', width: 36, height: 36, zIndex: 50, backgroundColor: 'rgba(255,0,255,0.15)' },
   moods: { height: 40, gap: 8, paddingHorizontal: 16 },
   moodPill: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 16, borderRadius: designTokens.radius.pill, backgroundColor: '#E9EDF1', borderWidth: 1, borderColor: designTokens.color.border },
   moodPillSelected: { backgroundColor: designTokens.color.white, borderColor: designTokens.color.white },
@@ -491,6 +513,7 @@ const styles = StyleSheet.create({
   distanceText: { color: designTokens.color.textSecondary, fontSize: 12 },
   eventList: { gap: 12 },
   eventCard: { minHeight: 118, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 22, backgroundColor: designTokens.color.surface, borderWidth: 1, borderColor: designTokens.color.border },
+  eventMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   eventArtwork: { width: 82, height: 92, borderRadius: 18, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   eventCopy: { flex: 1, gap: 4 },
   eventCategory: { color: designTokens.color.teal, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
@@ -514,18 +537,20 @@ function areaCoordinates(area: { latitude?: number; longitude?: number }) {
   return { latitude: area.latitude ?? 28.4595, longitude: area.longitude ?? 77.0266 };
 }
 
-const HeroHeader = memo(function HeroHeader({ city, area, topInset, onAreaPress, onAppearancePress, onSavedPress }: {
+const HeroHeader = memo(function HeroHeader({ city, area, topInset, onAreaPress, onAppearancePress, onSavedPress, onNotificationsPress, unreadNotifications }: {
   city: string;
   area: string;
   topInset: number;
   onAreaPress: () => void;
   onAppearancePress: () => void;
   onSavedPress: () => void;
+  onNotificationsPress?: () => void;
+  unreadNotifications: boolean;
 }) {
   return <View testID="home-hero-content" style={[styles.heroContent, { paddingTop: topInset }]}>
     <View style={styles.topRow}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Selected area, ${city}, ${area}`} onPress={onAreaPress} style={styles.location}>
-        <View style={styles.locationIcon}><SymbolView name={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' }} tintColor={designTokens.color.white} size={22} /></View>
+        <View style={styles.locationIcon}><SymbolView name={{ ios: 'mappin', android: 'location_on', web: 'location_on' }} tintColor={designTokens.color.white} size={22} /></View>
         <View style={styles.locationCopy}><AppText style={styles.cityName}>{city.toUpperCase()}</AppText><AppText style={styles.sectorName}>{area} ⌄</AppText></View>
       </Pressable>
       <View style={styles.headerActions}>
@@ -533,18 +558,18 @@ const HeroHeader = memo(function HeroHeader({ city, area, topInset, onAreaPress,
         <Pressable accessibilityRole="button" accessibilityLabel="Saved places" onPress={onSavedPress} style={({ pressed }) => [styles.savedButton, pressed && styles.pressed]}>
           <SymbolView name={{ ios: 'bookmark', android: 'bookmark_border', web: 'bookmark_border' }} tintColor={designTokens.color.white} size={21} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Notifications, coming soon" accessibilityState={{ disabled: true }} disabled style={styles.savedButton}><SymbolView name={{ ios: 'bell', android: 'notifications', web: 'notifications' }} tintColor={designTokens.color.white} size={21} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={unreadNotifications ? 'Notifications, unread updates' : 'Notifications'} onPress={onNotificationsPress} style={({ pressed }) => [styles.savedButton, pressed && styles.pressed]}><SymbolView name={{ ios: 'bell', android: 'notifications', web: 'notifications' }} tintColor={designTokens.color.white} size={21} />{unreadNotifications ? <View testID="notification-unread-dot" style={styles.unreadDot} /> : null}</Pressable>
       </View>
     </View>
     <AppText accessibilityRole="header" allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={styles.headline}>Coffee ka plan?</AppText>
   </View>;
 });
 
-const EssentialsSection = memo(function EssentialsSection({ onExplorePress }: { onExplorePress: (category?: string) => void }) {
+const EssentialsSection = memo(function EssentialsSection({ onExplorePress, onAllCategoriesPress }: { onExplorePress: (category?: string) => void; onAllCategoriesPress: () => void }) {
   return <>
     <View style={styles.sectionHeading}>
       <AppText accessibilityRole="header" style={styles.sectionTitle}>Everyday essentials</AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel="Explore all places" onPress={() => onExplorePress('')} hitSlop={8} style={({ pressed }) => [styles.allLink, pressed && styles.pressed]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Explore all places" onPress={onAllCategoriesPress} hitSlop={8} style={({ pressed }) => [styles.allLink, pressed && styles.pressed]}>
         <AppText style={styles.allText}>All</AppText>
         <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={designTokens.color.teal} size={15} />
       </Pressable>
@@ -573,14 +598,16 @@ const NearbySection = memo(function NearbySection({ items, area, onPlacePress, o
   </View>;
 });
 
-const EventsSection = memo(function EventsSection({ events, onEventPress }: { events: ReturnType<typeof getUpcomingHomeEvents>; onEventPress: () => void }) {
+const EventsSection = memo(function EventsSection({ events, onEventPress, savedIds, onToggleSave }: { events: ReturnType<typeof getUpcomingHomeEvents>; onEventPress: () => void; savedIds: string[]; onToggleSave: (event: (typeof events)[number]) => void }) {
   return <View style={styles.discoverySection}>
     <SectionTitle title="Happening this week" action="All events" onAction={onEventPress} />
-    <View style={styles.eventList}>{events.map((event) => <Pressable key={event.id} accessibilityRole="button" onPress={onEventPress} style={styles.eventCard}>
-      <View style={[styles.eventArtwork, { backgroundColor: event.illustration === 'music' ? '#21143B' : '#E8E2F1' }]}><Image source={eventIllustrations[event.id]} contentFit="cover" contentPosition="center" style={StyleSheet.absoluteFill} /></View>
-      <View style={styles.eventCopy}><AppText style={styles.eventCategory}>{event.category.toUpperCase()} · DEMO</AppText><AppText style={styles.eventName}>{event.title}</AppText><AppText style={styles.eventMeta}>{eventDateLabel(event.daysFromNow)} · {event.time}</AppText><AppText style={styles.eventMeta}>{event.venue}</AppText></View>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Save ${event.title}`} onPress={() => {}} style={styles.eventSave}><SymbolView name={{ ios: 'bookmark', android: 'bookmark_border', web: 'bookmark_border' }} tintColor={designTokens.color.ink} size={18} /></Pressable>
-    </Pressable>)}</View>
+    <View style={styles.eventList}>{events.map((event) => <View key={event.id} style={styles.eventCard}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Browse ${event.title} in Events`} onPress={onEventPress} style={styles.eventMain}>
+        <View style={[styles.eventArtwork, { backgroundColor: event.illustration === 'music' ? '#21143B' : '#E8E2F1' }]}><Image source={eventIllustrations[event.id]} contentFit="cover" contentPosition="center" style={StyleSheet.absoluteFill} /></View>
+        <View style={styles.eventCopy}><AppText style={styles.eventCategory}>{event.category.toUpperCase()} · DEMO</AppText><AppText style={styles.eventName}>{event.title}</AppText><AppText style={styles.eventMeta}>{eventDateLabel(event.daysFromNow)} · {event.time}</AppText><AppText style={styles.eventMeta}>{event.venue}</AppText></View>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${savedIds.includes(event.id) ? 'Remove' : 'Save'} ${event.title}`} accessibilityState={{ selected: savedIds.includes(event.id) }} onPress={() => onToggleSave(event)} style={styles.eventSave}><SymbolView name={{ ios: savedIds.includes(event.id) ? 'bookmark.fill' : 'bookmark', android: 'bookmark', web: 'bookmark' }} tintColor={designTokens.color.ink} size={18} /></Pressable>
+    </View>)}</View>
   </View>;
 });
 
@@ -603,21 +630,14 @@ function moodColor(mood: PlaceMood) {
 }
 
 const MoodChip = memo(function MoodChip({ mood, selected, disabled = false, onSelect }: { mood: PlaceMood; selected: boolean; disabled?: boolean; onSelect: (mood: PlaceMood) => void }) {
-  const selectedOnPressIn = useRef(false);
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const color = moodColor(mood);
-  const pressIn = () => {
-    scale.value = withTiming(0.95, { duration: 80 });
-    selectedOnPressIn.current = true;
-    onSelect(mood);
-  };
-  const pressOut = () => {
-    scale.value = withTiming(1, { duration: 100 });
-    selectedOnPressIn.current = false;
-  };
+  // Press-in is visual only. Mood changes on release, so a drag on the chip row (which cancels the press) never selects.
+  const pressIn = () => { scale.value = withTiming(0.95, { duration: 80 }); };
+  const pressOut = () => { scale.value = withTiming(1, { duration: 100 }); };
   return <Animated.View style={animatedStyle}>
-    <Pressable testID={`mood-chip-${mood}`} accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled} onPressIn={pressIn} onPressOut={pressOut} onPress={() => { if (!selectedOnPressIn.current) onSelect(mood); }} style={[styles.moodPillDark, selected ? styles.moodPillSelectedDark : styles.moodPillUnselectedDark]}>
+    <Pressable testID={`mood-chip-${mood}`} accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled} onPressIn={pressIn} onPressOut={pressOut} onPress={() => onSelect(mood)} style={[styles.moodPillDark, selected ? styles.moodPillSelectedDark : styles.moodPillUnselectedDark]}>
       <View style={[styles.moodDot, { backgroundColor: color, shadowColor: color }]} />
       <AppText style={[styles.moodTextDark, selected && styles.moodTextSelectedDark]}>{moodLabel(mood)}</AppText>
     </Pressable>

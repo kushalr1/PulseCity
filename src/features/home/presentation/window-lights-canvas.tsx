@@ -45,6 +45,8 @@ type Props = {
   camera: SharedValue<number>;
   from: WindowPalette;
   to: WindowPalette;
+  /** Optional UI-thread from/to blend; overrides `from`/`to` when given (Home mood retargeting). */
+  liveBlend?: SharedValue<{ from: WindowPalette; to: WindowPalette }>;
   progress: SharedValue<number>;
   capSource?: number;
   capY?: number;
@@ -66,6 +68,7 @@ export function WindowLightsCanvas({
   camera,
   from,
   to,
+  liveBlend,
   progress,
   capSource,
   capY = 0,
@@ -87,7 +90,7 @@ export function WindowLightsCanvas({
   const isTestMode = lightsTestMode === 'raw' || lightsTestMode === 'red' || lightsTestMode === 'mask' || lightsTestMode === 'ramp';
   const isDebugTarget = lightsTestMode ? isLightsDebugTarget(lightsTestMode, surface, layer) : false;
   const drawMode = isTestMode && !isDebugTarget ? undefined : lightsTestMode;
-  const palette = useDerivedValue(() => interpolateWindowPalette(from, to, progress.value));
+  const palette = useDerivedValue(() => interpolateWindowPalette(liveBlend?.value.from ?? from, liveBlend?.value.to ?? to, progress.value));
   const placement = useDerivedValue(() => windowLightPlacement(
     geometry,
     camera.value,

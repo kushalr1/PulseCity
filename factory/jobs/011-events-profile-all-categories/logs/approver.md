@@ -1,0 +1,1 @@
+ESCALATE. Tests and code review pass, but required iPhone recordings and approved-still comparison remain missing. AC-1/AC-3 visual fidelity and AC-8 device verification are unproven; build changed-file inventory is incremental, not cumulative. Decision saved in decision.md.

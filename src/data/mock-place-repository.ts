@@ -4,7 +4,7 @@ import type { Place, PlaceMood } from '@/features/places/domain/place';
 const areas = {
   s29: { name: 'Sector 29', latitude: 28.4595, longitude: 77.0266 },
   dlf4: { name: 'DLF Phase 4', latitude: 28.4672, longitude: 77.0815 },
-  cyber: { name: 'Cyber City', latitude: 28.4948, longitude: 77.0895 },
+  cyber: { name: 'Cyber City', latitude: 28.4950, longitude: 77.0890 },
   mg: { name: 'MG Road', latitude: 28.4795, longitude: 77.08 },
   gcr: { name: 'Golf Course Road', latitude: 28.4401, longitude: 77.101 },
   sohna: { name: 'Sohna Road', latitude: 28.4186, longitude: 77.0417 },
@@ -25,8 +25,8 @@ function place(input: PlaceInput): Place {
     ...content,
     city: 'Gurugram',
     neighborhood: anchor.name,
-    latitude: anchor.latitude + offset[1],
-    longitude: anchor.longitude + offset[0],
+    latitude: Number((anchor.latitude + offset[1]).toFixed(6)),
+    longitude: Number((anchor.longitude + offset[0]).toFixed(6)),
   };
 }
 
@@ -58,7 +58,7 @@ export const mockPlaces: Place[] = [
   place({ id: 'circuit-doctor', name: 'Circuit Doctor', category: 'Mobile repair', area: 'old', offset: [-0.003, 0.004], kind: 'demo', moods: [], illustration: 'repair', tagline: 'Phone and accessory repairs.', description: 'Phone and accessory repairs in the old market area.', highlights: ['Repairs', 'Accessories'], accent: '#3B5BCC' }),
   place({ id: 'ironline', name: 'Ironline Fitness', category: 'Gyms', area: 'gcr', offset: [-0.005, -0.004], kind: 'demo', moods: moods('active'), illustration: 'gym', tagline: 'Strength floor, classes and day passes.', description: 'Strength floor, classes and day passes for visitors.', highlights: ['Day passes', 'Classes'], accent: '#C2362E' }),
   place({ id: 'move-studio', name: 'Move Studio', category: 'Gyms', area: 'dlf4', offset: [-0.004, 0.003], kind: 'demo', moods: moods('active'), illustration: 'gym', tagline: 'Small-group mobility and training.', description: 'Small-group mobility, yoga and functional training.', highlights: ['Yoga', 'Small groups'], accent: '#C2362E' }),
-  place({ id: 'low-tide', name: 'Low Tide Listening Room', category: 'Things to do', area: 'cyber', offset: [0.004, 0.004], kind: 'demo', moods: moods('social', 'chill'), moodRank: { social: 2, chill: 0 }, illustration: 'club', tagline: 'Vinyl sets at conversation-level volume.', description: 'A low-lit listening bar with vinyl sets and conversation-level volume.', highlights: ['Date night', 'Music'], accent: '#7A3FC2' }),
+  place({ id: 'low-tide', name: 'Low Tide Listening Room', category: 'club', area: 'cyber', offset: [0.004, 0.004], kind: 'demo', moods: moods('social', 'chill'), illustration: 'club', tagline: 'A low-lit listening bar with vinyl sets and conversation-level volume.', description: 'A low-lit listening bar with vinyl sets and conversation-level volume.', highlights: ['Date night', 'Music'], accent: '#7A3FC2', bestFor: ['Date night', 'Music'], vibe: ['Moody', 'Intimate'], address: 'Demo address · Cyber City', priceLevel: 3, tags: ['metro'] }),
   place({ id: 'clay-chai', name: 'Clay & Chai Studio', category: 'Things to do', area: 'old', offset: [0.008, 0.006], kind: 'demo', moods: moods('explore', 'chill', 'social'), moodRank: { explore: 1, chill: 0, social: 0 }, illustration: 'workshop', tagline: 'Hands-on pottery and chai workshops.', description: 'Make a wonky kulhad, then drink chai from someone else’s. Hands-on evening workshops.', highlights: ['Something different', 'First dates'], accent: '#7C4DCC' }),
 ];
 

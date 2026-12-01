@@ -5,7 +5,6 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 
 import { winterSceneSpec } from './winter-scene-spec';
 import type { SceneMood } from '../scene-registry';
-import { useCityWorldTransition } from '@/providers/city-world-transition-provider';
 
 /* Reanimated SharedValue writes are intentional animation state. */
 /* eslint react-hooks/immutability: off */
@@ -32,9 +31,7 @@ export function WinterCityScene({ name, active, testID, mood: _mood, focused = t
   const camera = useSharedValue(0);
   const clock = useSharedValue(0);
   const trainDistance = useSharedValue(0);
-  const transition = useCityWorldTransition();
-  const sharedTrainDistance = name === 'preview' ? transition.trainDistance : null;
-  const trainMotion = sharedTrainDistance ?? trainDistance;
+  const trainMotion = trainDistance;
   const snowAmount = useSharedValue(1);
   const [size, setSize] = useState({ width: spec.artboardPt[0], height: spec.artboardPt[1] });
   const snowIntroStarted = useRef(false);
@@ -49,17 +46,22 @@ export function WinterCityScene({ name, active, testID, mood: _mood, focused = t
 
   useEffect(() => {
     cancelAnimation(camera); cancelAnimation(clock);
-    if (!sharedTrainDistance) cancelAnimation(trainDistance);
-    if (!active || (!focused && !transition.active) || reduceMotion) { camera.value = 0; clock.value = 0; return; }
+    cancelAnimation(trainDistance);
+    // Blur only pauses in place; snapping to 0 made Home jump under a pushed screen.
+    if (active && !focused && !reduceMotion) return;
+    if (!active || reduceMotion) { camera.value = 0; clock.value = 0; return; }
+    // Resume from the paused position at the original speed: scale the first leg by the distance left.
     const tripMs = spec.maxCameraPt / spec.cameraSpeedPtPerS * 1000;
-    camera.value = withRepeat(withTiming(spec.maxCameraPt, { duration: tripMs, easing: Easing.linear }), -1, true);
-    clock.value = withRepeat(withTiming(10 * Math.PI, { duration: 31_416, easing: Easing.linear }), -1, false);
+    const cameraLeft = Math.max(0, 1 - camera.value / spec.maxCameraPt);
+    camera.value = withRepeat(withTiming(spec.maxCameraPt, { duration: tripMs * (cameraLeft || 1), easing: Easing.linear }), -1, true);
+    const clockLeft = Math.max(0, 1 - clock.value / (10 * Math.PI));
+    clock.value = withRepeat(withTiming(10 * Math.PI, { duration: 31_416 * (clockLeft || 1), easing: Easing.linear }), -1, false);
     if (name === 'preview' && spec.train) {
       const travel = spec.train.metroLayerWidthPt + 200;
       trainMotion.value = withRepeat(withTiming(travel, { duration: (travel - trainMotion.value) / spec.train.speedPtPerS * 1000, easing: Easing.linear }), -1, false);
     }
-    return () => { cancelAnimation(camera); cancelAnimation(clock); if (!sharedTrainDistance) cancelAnimation(trainDistance); };
-  }, [active, camera, clock, focused, name, reduceMotion, spec, trainDistance, trainMotion, sharedTrainDistance, transition.active]);
+    return () => { cancelAnimation(camera); cancelAnimation(clock); cancelAnimation(trainDistance); };
+  }, [active, camera, clock, focused, name, reduceMotion, spec, trainDistance, trainMotion]);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;

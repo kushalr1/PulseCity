@@ -14,6 +14,7 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn() },
   useIsFocused: () => true,
+  useNavigation: () => ({ setOptions: jest.fn() }),
 }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => {
   const { View: MockView } = require('react-native');
@@ -36,6 +37,7 @@ jest.mock('react-native-reanimated', () => ({
   View: require('react-native').View,
   Easing: { cubic: (value: number) => value, inOut: (value: number) => value, linear: (value: number) => value, out: (value: number) => value },
   cancelAnimation: () => undefined,
+  runOnUI: (callback: (...args: unknown[]) => unknown) => callback,
   runOnJS: (callback: (...args: unknown[]) => unknown) => callback,
   useAnimatedStyle: (factory: () => object) => factory(),
   useAnimatedReaction: (prepare: () => unknown) => { prepare(); },

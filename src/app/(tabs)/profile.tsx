@@ -1,5 +1,6 @@
-import { FeaturePlaceholder } from '@/components/ui/feature-placeholder';
+import { router } from 'expo-router';
+import ProfileScreen from '@/features/profile/presentation/profile-screen';
 
 export default function ProfileRoute() {
-  return <FeaturePlaceholder title="Profile" description="Your profile arrives in a later PulseCity milestone." />;
+  return <ProfileScreen onSignIn={() => router.push('/sign-in')} onSavedPress={() => router.push('/saved')} onNotificationsPress={() => router.push({ pathname: '/notifications', params: { tab: 'for-you' } })} />;
 }

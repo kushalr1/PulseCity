@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router, useIsFocused } from 'expo-router';
+import { router, useIsFocused, useNavigation } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -20,9 +20,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { CityScene } from '@/features/home/presentation/city-scene';
-import { CityWorldTransitionOverlay } from '@/features/home/presentation/city-world-transition-overlay';
 import { canRevealScene } from '@/features/home/application/scene-readiness';
-import { preloadFullMoodSets } from '@/features/home/application/scene-preloader';
+import { incomingMoodOpacity, outgoingMoodOpacity as outgoingMoodOpacity_ } from '@/features/home/application/scene-transition-opacity';
+import { isFullMoodSetDecoded, preloadFullMoodSets } from '@/features/home/application/scene-preloader';
 import { PlaceIllustration } from '@/features/places/presentation/place-illustration';
 import { WindowLightsCanvas } from '@/features/home/presentation/window-lights-canvas';
 import { SceneTransitionLayer } from '@/features/home/presentation/scene-transition-layer';
@@ -32,11 +32,10 @@ import type { Place, PlaceMood } from '@/features/places/domain/place';
 import { usePlaces } from '@/providers/places-provider';
 import { useAppBootstrap } from '@/providers/app-bootstrap-provider';
 import { useCityWorldMood } from '@/providers/city-world-mood-provider';
-import { useCityWorldTransition } from '@/providers/city-world-transition-provider';
 import { designTokens } from '@/shared/design-system/tokens';
 import { distanceKm } from '@/features/home/application/home-place-selection';
 import { getAreaCoordinates } from '@/features/location/area-options';
-import { districtPillPositions, districtPlaces, getFullSceneAssets, getSurpriseCandidate, districtForPlace, resolveFullMoodTransition, surpriseSearchDuration } from '../application/city-world-logic';
+import { districtPillPositions, districtPlaces, getFullSceneAssets, getSurpriseCandidate, districtForPlace, resolveFullMoodTransition, resolveRealMapArea, surpriseSearchDuration } from '../application/city-world-logic';
 
 /* Reanimated SharedValue writes below are deliberate UI-thread animation state. */
 /* eslint react-hooks/immutability: off */
@@ -60,9 +59,8 @@ export default function CityWorldScreen({ launchSurprise = false }: { launchSurp
   const { places, isSaved, toggleSaved } = usePlaces();
   const launch = launchSurprise ? 'surprise' : undefined;
   const launchHandled = useRef(false);
-  const { mood, setMood, progress: moodProgress } = useCityWorldMood();
-  const transition = useCityWorldTransition();
-  const { active: transitionActive, finish: finishTransition } = transition;
+  const { mood, setMood, progress: moodProgress, transitionFromMood: providerTransitionFrom, transitionId, activeTransitionId } = useCityWorldMood();
+  const navigation = useNavigation();
   const { state } = useAppBootstrap();
   const selectedArea = state?.selectedArea ?? { name: 'Sector 29', city: 'Gurugram' };
   const origin = getAreaCoordinates(selectedArea);
@@ -75,15 +73,23 @@ export default function CityWorldScreen({ launchSurprise = false }: { launchSurp
   const [districtId, setDistrictId] = useState<string | null>(null);
   const [moodPickerOpen, setMoodPickerOpen] = useState(false);
   const [surprise, setSurprise] = useState<Surprise | null>(null);
-  const [transitionFrom, setTransitionFrom] = useState<{ mood: PlaceMood; theme: Theme } | null>(null);
-  const [transitionFromPalette, setTransitionFromPalette] = useState<WindowPalette | null>(null);
+  const [pendingFrom, setTransitionFrom] = useState<{ mood: PlaceMood; theme: Theme } | null>(null);
+  const [pendingFromPalette, setTransitionFromPalette] = useState<WindowPalette | null>(null);
+  // The provider ends the transition 800 ms after it actually started (after commit), not after the tap.
+  const transitionRunning = providerTransitionFrom !== null;
+  const transitionFrom = transitionRunning ? pendingFrom : null;
+  const transitionFromPalette = transitionRunning ? pendingFromPalette : null;
   const [readyKey, setReadyKey] = useState<string | null>(null);
-  const [showOpeningFallback, setShowOpeningFallback] = useState(true);
+  // Preloaded on Home press-in: draw the full scene from the modal's first frame, no fallback fade.
+  const [openedPredecoded] = useState(() => isFullMoodSetDecoded(theme, mood));
+  const [showOpeningFallback, setShowOpeningFallback] = useState(!openedPredecoded);
   const [fullMoodSetsTheme, setFullMoodSetsTheme] = useState<Theme | null>(null);
   const fullMoodSetsReady = fullMoodSetsTheme === theme;
-  const openingOpacity = useSharedValue(0);
-  const outgoingMoodOpacity = useDerivedValue(() => 1 - moodProgress.value);
-  const fallbackOpacity = useSharedValue(1);
+  const openingOpacity = useSharedValue(openedPredecoded ? 1 : 0);
+  // Same gate as Home: the incoming set stays hidden until its transition is active on the UI thread.
+  const incomingMoodProgress = useDerivedValue(() => incomingMoodOpacity(transitionId, activeTransitionId.value, moodProgress.value));
+  const outgoingMoodOpacity = useDerivedValue(() => outgoingMoodOpacity_(transitionId, activeTransitionId.value, moodProgress.value));
+  const fallbackOpacity = useSharedValue(openedPredecoded ? 0 : 1);
   const entrance = useSharedValue(0);
   const snowAmount = useSharedValue(0);
   const camera = useSharedValue(409.5);
@@ -114,7 +120,7 @@ export default function CityWorldScreen({ launchSurprise = false }: { launchSurp
   const windowBlendRef = useRef({ from: semanticWindowFrom, to: windowBlendTo });
   const windowBlendFrom = transitionFromPalette ?? semanticWindowFrom;
   const transitionFromKey = transitionFrom ? `full/${transitionFrom.theme}/${transitionFrom.mood}` : sceneKey;
-  useSceneTransitionProgressLog('full', transitionFromKey, sceneKey, windowBlendFrom, windowBlendTo, moodProgress);
+  useSceneTransitionProgressLog('full', transitionFromKey, sceneKey, windowBlendFrom, windowBlendTo, incomingMoodProgress);
   const districts = sceneData.districts as District[];
   const selectedDistrict = districts.find((district) => district.id === districtId) ?? null;
   const selectedPlaces = selectedDistrict ? districtPlaces(places, selectedDistrict.id, mood) : [];
@@ -143,7 +149,6 @@ export default function CityWorldScreen({ launchSurprise = false }: { launchSurp
     if (transitionTimeout.current) clearTimeout(transitionTimeout.current);
     setTransitionFromPalette(paletteSnapshot);
     setTransitionFrom(reduceMotion ? null : transition.from);
-    transitionTimeout.current = setTimeout(() => { setTransitionFrom(null); setTransitionFromPalette(null); }, reduceMotion ? 0 : 800);
     setDistrictId(null);
     setMood(transition.to.mood);
   }, [fullMoodSetsReady, moodProgress, reduceMotion, setMood, theme]);
@@ -166,10 +171,6 @@ export default function CityWorldScreen({ launchSurprise = false }: { launchSurp
     fallbackOpacity.value = reduceMotion ? 0 : withTiming(0, { duration });
     transitionTimeout.current = setTimeout(() => setShowOpeningFallback(false), duration);
   }, [fallbackOpacity, openingOpacity, readyKey, reduceMotion, sceneKey, transitionFrom]);
-
-  useEffect(() => {
-    if (readyKey === sceneKey && transitionActive) finishTransition();
-  }, [finishTransition, readyKey, sceneKey, transitionActive]);
 
   useEffect(() => {
     entrance.value = reduceMotion ? 1 : 0;
@@ -321,16 +322,25 @@ export default function CityWorldScreen({ launchSurprise = false }: { launchSurp
   // eslint-disable-next-line react-hooks/refs
   const skipTap = Gesture.Tap().onEnd(() => { runOnJS(skipSurprise)(); });
   const worldGesture = Gesture.Simultaneous(pan, skipTap);
-  const close = () => { clearSurpriseTimers(); finishTransition(); router.back(); };
-  const openMap = () => { setDistrictId(null); router.replace('/(tabs)/map'); };
+  // Approved v2.3: open slides up over ~0.5 s (route default), close slides down in ~0.2 s.
+  const close = () => {
+    clearSurpriseTimers();
+    navigation.setOptions({ animationDuration: 200 });
+    router.back();
+  };
+  const openMap = () => {
+    const area = resolveRealMapArea(districtId, surprise?.phase === 'done' ? surprise.districtId : null, selectedArea.name);
+    setDistrictId(null);
+    router.replace({ pathname: '/(tabs)/map', params: { area } });
+  };
 
   return (
     <View style={styles.screen} testID="city-world-screen">
       <GestureDetector gesture={worldGesture}>
         <View style={styles.worldTouchArea}>
           {showOpeningFallback && !transitionFrom ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, fallbackStyle]}><CityScene name="preview" active focused testID="city-world-opening-fallback" theme={theme} mood={mood} /></Animated.View> : null}
-          {transitionFrom ? <FullSceneCanvas theme={transitionFrom.theme} mood={transitionFrom.mood} places={places} camera={camera} clock={clock} entrance={entrance} snowAmount={snowAmount} searchProgress={searchProgress} opacity={outgoingMoodOpacity} windowProgress={moodProgress} windowFrom={windowBlendFrom} windowTo={windowBlendTo} drawLights={false} selected={surprise?.phase === 'done' ? surprise.districtId : districtId} surprise={surprise} scale={scale} dim={dim} flashRadius={flashRadius} /> : null}
-          <FullSceneCanvas theme={theme} mood={mood} places={places} camera={camera} clock={clock} entrance={entrance} snowAmount={snowAmount} searchProgress={searchProgress} opacity={transitionFrom ? moodProgress : openingOpacity} windowProgress={moodProgress} windowFrom={windowBlendFrom} windowTo={windowBlendTo} selected={surprise?.phase === 'done' ? surprise.districtId : districtId} surprise={surprise} scale={scale} dim={dim} flashRadius={flashRadius} onDistrictPress={focusDistrict} onSceneAssetLoad={(asset) => onSceneAssetLoad(asset, sceneKey)} />
+          {transitionFrom ? <FullSceneCanvas theme={transitionFrom.theme} mood={transitionFrom.mood} places={places} camera={camera} clock={clock} entrance={entrance} snowAmount={snowAmount} searchProgress={searchProgress} opacity={outgoingMoodOpacity} windowProgress={incomingMoodProgress} windowFrom={windowBlendFrom} windowTo={windowBlendTo} drawLights={false} selected={surprise?.phase === 'done' ? surprise.districtId : districtId} surprise={surprise} scale={scale} dim={dim} flashRadius={flashRadius} /> : null}
+          <FullSceneCanvas theme={theme} mood={mood} places={places} camera={camera} clock={clock} entrance={entrance} snowAmount={snowAmount} searchProgress={searchProgress} opacity={transitionFrom ? incomingMoodProgress : openingOpacity} windowProgress={incomingMoodProgress} windowFrom={windowBlendFrom} windowTo={windowBlendTo} selected={surprise?.phase === 'done' ? surprise.districtId : districtId} surprise={surprise} scale={scale} dim={dim} flashRadius={flashRadius} onDistrictPress={focusDistrict} onSceneAssetLoad={(asset) => onSceneAssetLoad(asset, sceneKey)} />
           <View pointerEvents="none" style={styles.sceneBottomFade}>
             {Array.from({ length: 32 }, (_, index) => <View key={`fade-${index}`} style={[styles.sceneFadeBand, { top: index * 10, backgroundColor: `rgba(7,16,26,${(0.85 * index) / 31})` }]} />)}
           </View>
@@ -374,7 +384,6 @@ export default function CityWorldScreen({ launchSurprise = false }: { launchSurp
           </View>
         </View>
       </GestureDetector>
-      <CityWorldTransitionOverlay />
 
       <Modal visible={moodPickerOpen} transparent animationType="slide" onRequestClose={() => setMoodPickerOpen(false)}>
         <View style={styles.modalShade}>

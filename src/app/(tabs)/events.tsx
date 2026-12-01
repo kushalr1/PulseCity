@@ -1,5 +1,6 @@
-import { FeaturePlaceholder } from '@/components/ui/feature-placeholder';
+import { router } from 'expo-router';
+import EventsScreen from '@/features/events/presentation/events-screen';
 
 export default function EventsRoute() {
-  return <FeaturePlaceholder title="Events" description="Event discovery arrives in a later PulseCity milestone." />;
+  return <EventsScreen onNotificationsPress={() => router.push('/notifications')} />;
 }

@@ -82,21 +82,35 @@ test('Home, Explore, and Place Details routes only compose their feature screens
   }
 });
 
-test('City World opening preview is mounted above the route stack', async () => {
+test('City World opens as a native slide-up modal and closes with a fast slide-down', async () => {
   const rootLayout = await readSource('src/app/_layout.tsx');
-
-  const overlay = await readSource('src/features/home/presentation/city-world-transition-overlay.tsx');
-  assert.doesNotMatch(overlay, /<Modal/);
   const cityWorld = await readSource('src/features/city-world/presentation/city-world-screen.tsx');
-  assert.match(cityWorld, /<\/GestureDetector>\s*<CityWorldTransitionOverlay\s*\/>/);
+  assert.doesNotMatch(cityWorld, /CityWorldTransitionOverlay/);
+  assert.doesNotMatch(rootLayout, /CityWorldTransitionProvider/);
+  assert.match(cityWorld, /navigation\.setOptions\(\{ animationDuration: 200 \}\);\s*router\.back\(\);/);
   const home = await readSource('src/features/home/presentation/home-screen.tsx');
-  assert.match(home, /await preloadFullMoodSet\(theme, mood\)/);
-  assert.match(home, /frame\.measureInWindow\(\(x, y, width, height\)/);
-  assert.match(home, /setTimeout\(navigate, 120\)/);
+  // Approved v2.3 (PASS3 spec §6): native slide-up modal, no card-grow from the preview frame.
+  assert.match(home, /await Promise\.race\(\[preloadFullMoodSet\(theme, mood\)/);
+  assert.doesNotMatch(home, /measureInWindow/);
+  assert.doesNotMatch(home, /transition\.begin\(/);
+  assert.match(rootLayout, /name="city-world" options=\{\{ presentation: 'fullScreenModal', animation: 'slide_from_bottom'/);
+  assert.match(cityWorld, /isFullMoodSetDecoded\(theme, mood\)/);
 });
 
 test('Home header matches approved location and saved controls', async () => {
   const home = await readSource('src/features/home/presentation/home-screen.tsx');
-  assert.match(home, /ios: 'mappin\.and\.ellipse'/);
+  assert.match(home, /ios: 'mappin'/);
   assert.doesNotMatch(home, /savedCountBadge/);
+});
+
+test('All categories is a root screen route rather than a hidden tab route', async () => {
+  const rootLayout = await readSource('src/app/_layout.tsx');
+  const route = await readSource('src/app/all-categories.tsx');
+  const home = await readSource('src/app/(tabs)/index.tsx');
+  const tabs = await readSource('src/app/(tabs)/_layout.tsx');
+
+  assert.match(rootLayout, /Stack\.Screen name="all-categories"/);
+  assert.match(route, /features\/places\/presentation\/all-categories-screen/);
+  assert.match(home, /router\.push\('\/all-categories'\)/);
+  assert.doesNotMatch(tabs, /name="all-categories"/);
 });

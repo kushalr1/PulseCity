@@ -2,21 +2,29 @@ import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, render } from '@testing-library/react-native';
 import { Pressable, Text } from 'react-native';
 
+const mockTimings: unknown[] = [];
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   Easing: { inOut: (value: number) => value },
+  runOnUI: (callback: (...args: unknown[]) => unknown) => callback,
   cancelAnimation: () => undefined,
   useSharedValue: (value: unknown) => ({ value }),
   useReducedMotion: () => false,
-  withTiming: (value: unknown) => value,
+  withTiming: (value: unknown, config: unknown) => { mockTimings.push(config); return value; },
 }));
 
 import { mockPlaces } from '@/data/mock-place-repository';
-import { districtPillPositions, getFullSceneAssets, getSurpriseCandidate, moodTransition, resolveFullMoodTransition, surpriseSearchDuration, type FullSceneSelection } from '@/features/city-world/application/city-world-logic';
+import { districtPillPositions, getFullSceneAssets, getSurpriseCandidate, moodTransition, resolveFullMoodTransition, resolveRealMapArea, surpriseSearchDuration, type FullSceneSelection } from '@/features/city-world/application/city-world-logic';
 import { CityWorldMoodProvider, useCityWorldMood } from '@/providers/city-world-mood-provider';
 import { fullMoodSetSources } from '@/features/home/application/scene-preloader';
 
 describe('City World behavior', () => {
+  test('Real map uses selected district, then Surprise destination, then selected current area', () => {
+    expect(resolveRealMapArea('cyber', 's29', 'Sector 29')).toBe('cyber');
+    expect(resolveRealMapArea(null, 's29', 'Sector 29')).toBe('s29');
+    expect(resolveRealMapArea(null, null, 'Galleria Market')).toBe('Galleria Market');
+  });
+
   test('registers all six moods in both full-screen themes', () => {
     for (const theme of ['city', 'winter'] as const) {
       for (const mood of ['chill', 'social', 'nature', 'active', 'foodie', 'explore'] as const) {
@@ -41,6 +49,30 @@ describe('City World behavior', () => {
       expect(chosen?.kind).toBe('demo');
       expect(['Pharmacy', 'Hospitals', 'Clinics & Doctors', 'Diagnostic Labs', 'Pet Clinics']).not.toContain(chosen?.category);
     }
+  });
+
+  test('Surprise Me selects only Gurugram demos when matching places from other cities are present', () => {
+    const gurugramPlace = mockPlaces.find((place) => place.kind === 'demo' && place.moods.includes('chill'))!;
+    const otherCityPlace = { ...gurugramPlace, id: 'other-city-demo', city: 'Bengaluru' };
+
+    for (const sample of [0, .25, .5, .75, .99]) {
+      const chosen = getSurpriseCandidate([otherCityPlace, gurugramPlace], 'chill', () => sample);
+      expect(chosen?.city).toBe('Gurugram');
+    }
+  });
+
+  test('Surprise Me returns null when only matching demos are outside Gurugram', () => {
+    const gurugramPlace = mockPlaces.find((place) => place.kind === 'demo' && place.moods.includes('chill'))!;
+    const otherCityPlace = { ...gurugramPlace, id: 'other-city-demo', city: 'Bengaluru' };
+
+    expect(getSurpriseCandidate([otherCityPlace], 'chill', () => 0)).toBeNull();
+  });
+
+  test('Surprise Me keeps mood-mismatched Gurugram demos out of the candidate set', () => {
+    const gurugramPlace = mockPlaces.find((place) => place.kind === 'demo' && place.moods.includes('chill'))!;
+    const otherMoodPlace = { ...gurugramPlace, id: 'other-mood-demo', moods: ['social'] as typeof gurugramPlace.moods };
+
+    expect(getSurpriseCandidate([otherMoodPlace, gurugramPlace], 'chill', () => 0)?.id).toBe(gurugramPlace.id);
   });
 
   test('mood changes cross-fade over 800ms and reduced motion swaps immediately', () => {
@@ -84,5 +116,35 @@ describe('City World behavior', () => {
     await fireEvent.press(view.getByText('Change mood'));
     expect(view.getByText('home:nature')).toBeTruthy();
     expect(view.getByText('city-world:nature')).toBeTruthy();
+  });
+
+  test('Home chip selection starts the 800 ms fade on the UI thread inside the press, before React re-renders', async () => {
+    mockTimings.length = 0;
+    const seen: { id: number; target: string; timings: number; moodShown: string }[] = [];
+    function Consumer() {
+      const { mood, beginMoodTransition, activeTransitionId, targetMood } = useCityWorldMood();
+      return <Pressable onPress={() => {
+        beginMoodTransition('social');
+        // Same synchronous handler: React has not re-rendered yet, so `mood` is still the old value.
+        seen.push({ id: activeTransitionId.value, target: targetMood.value, timings: mockTimings.length, moodShown: mood });
+      }}><Text>{`mood:${mood}`}</Text></Pressable>;
+    }
+    const view = await render(<CityWorldMoodProvider><Consumer /></CityWorldMoodProvider>);
+    await fireEvent.press(view.getByText('mood:chill'));
+    expect(seen).toEqual([{ id: 1, target: 'social', timings: 1, moodShown: 'chill' }]);
+    expect(mockTimings[0]).toMatchObject({ duration: 800 });
+    expect(view.getByText('mood:social')).toBeTruthy();
+  });
+
+  test('City World selection keeps the deferred start: nothing runs until the layers commit', async () => {
+    mockTimings.length = 0;
+    function Consumer() {
+      const { mood, setMood } = useCityWorldMood();
+      return <Pressable onPress={() => { setMood('nature'); }}><Text>{`mood:${mood}`}</Text></Pressable>;
+    }
+    const view = await render(<CityWorldMoodProvider><Consumer /></CityWorldMoodProvider>);
+    await fireEvent.press(view.getByText('mood:chill'));
+    expect(mockTimings).toHaveLength(1);
+    expect(view.getByText('mood:nature')).toBeTruthy();
   });
 });

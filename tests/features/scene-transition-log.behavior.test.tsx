@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
+  runOnUI: (callback: (...args: unknown[]) => unknown) => callback,
   runOnJS: (callback: (...args: unknown[]) => unknown) => callback,
   useAnimatedReaction: (prepare: () => unknown, react: (next: unknown, previous: unknown) => void) => react(prepare(), null),
 }));

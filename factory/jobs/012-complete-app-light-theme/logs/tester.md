@@ -1,0 +1,1 @@
+Round 2 review: npm test/typecheck/lint/export all pass through test-scratch/run_all.sh. TC-01–05 remain manual pending parent’s device capture after status-bar and Map fixes. TC-08 passed read-only asset-path audit. Full report: round-2/review-tests.md.

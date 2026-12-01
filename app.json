@@ -8,7 +8,8 @@
     "scheme": "pulsecity",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.k-9ine.PulseCity"
     },
     "android": {
       "adaptiveIcon": {

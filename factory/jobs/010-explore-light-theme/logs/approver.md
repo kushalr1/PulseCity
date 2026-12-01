@@ -1,0 +1,1 @@
+Round 3 decision: ESCALATE. The combined code review passed. Tester reported 9 PASS, 1 FAIL, 3 MANUAL; TC-10 is the full suite failure with seven known Task 9 reminder failures. AC-8 therefore remains unmet. Visual still comparisons and gear-overlay review remain manual.

@@ -1,5 +1,5 @@
-import { FeaturePlaceholder } from '@/components/ui/feature-placeholder';
+import MapDiscoveryScreen from '@/features/map/presentation/map-discovery-screen';
 
 export default function MapRoute() {
-  return <FeaturePlaceholder title="Map" description="Map discovery arrives in a later PulseCity milestone." />;
+  return <MapDiscoveryScreen />;
 }

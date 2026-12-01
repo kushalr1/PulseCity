@@ -63,15 +63,24 @@ export function preloadHomeMoodSets(theme: SceneThemeV2) {
   return preloadSceneSources([...moodSetSources, ...lightSources]);
 }
 
-export function preloadFullMoodSet(theme: SceneThemeV2, mood: PlaceMood) {
+function fullMoodSetSourcesFor(theme: SceneThemeV2, mood: PlaceMood) {
   const set = getFullSceneAssets(theme, mood);
-  return preloadSceneSources([
+  return [
     ...set.assets.map((asset) => asset.source),
     windowLightLayers.full.far.thresholdSource,
     windowLightLayers.full.far.coverageSource,
     windowLightLayers.full.mid.thresholdSource,
     windowLightLayers.full.mid.coverageSource,
-  ]);
+  ];
+}
+
+export function preloadFullMoodSet(theme: SceneThemeV2, mood: PlaceMood) {
+  return preloadSceneSources(fullMoodSetSourcesFor(theme, mood));
+}
+
+/** True when every image of this full City World set is already decoded, so it can draw on its first frame. */
+export function isFullMoodSetDecoded(theme: SceneThemeV2, mood: PlaceMood) {
+  return fullMoodSetSourcesFor(theme, mood).every((source) => decodedSceneImages.has(source));
 }
 
 export function fullMoodSetSources(theme: SceneThemeV2) {

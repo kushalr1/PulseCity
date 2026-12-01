@@ -12,6 +12,7 @@ jest.mock('react-native-reanimated', () => {
     __esModule: true,
     default: { View: NativeView, ScrollView },
     View: NativeView,
+    runOnUI: (callback: (...args: unknown[]) => unknown) => callback,
     runOnJS: (callback: (...args: unknown[]) => unknown) => callback,
     useAnimatedReaction: (prepare: () => unknown, react: (next: unknown, previous: unknown) => void) => React.useEffect(() => react(prepare(), undefined), []),
     useAnimatedScrollHandler: (handlers: unknown) => handlers,
@@ -25,7 +26,7 @@ jest.mock('react-native-reanimated', () => {
     withTiming: (value: unknown) => value,
   };
 });
-jest.mock('expo-router', () => ({ useIsFocused: () => true, useLocalSearchParams: () => ({}) }));
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]), useLocalSearchParams: () => ({}) }));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('@/features/weather/weather-chip', () => ({ WeatherChip: () => null }));
 
@@ -90,6 +91,7 @@ describe('Shared saved-place behavior across feature screens', () => {
     await AsyncStorage.clear();
     await render(<PlacesFlowHarness startAt="explore" />);
 
+    fireEvent.changeText(screen.getByLabelText('Search Gurugram places and services'), 'Leisure');
     const saveButtons = await screen.findAllByRole('button', { name: 'Save place' });
     await fireEvent.press(saveButtons[0]);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Remove from saved places' })).toBeTruthy());

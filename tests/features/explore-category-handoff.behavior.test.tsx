@@ -12,32 +12,113 @@ import ExploreScreen from '@/features/places/presentation/explore-screen';
 import { AppBootstrapProvider } from '@/providers/app-bootstrap-provider';
 import { PlacesProvider } from '@/providers/places-provider';
 
-function renderExplore(onEventsPress?: (query: string) => void) {
+async function renderExplore(onEventsPress?: (query: string) => void, onMapPress?: (query: string) => void, onSurprisePress?: () => void) {
   return render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, right: 0, bottom: 34, left: 0 } }}>
       <AppBootstrapProvider>
         <PlacesProvider>
-          <ExploreRouteHarness onEventsPress={onEventsPress} />
+      <ExploreRouteHarness onEventsPress={onEventsPress} onMapPress={onMapPress} onSurprisePress={onSurprisePress} />
         </PlacesProvider>
       </AppBootstrapProvider>
     </SafeAreaProvider>,
   );
 }
 
-function ExploreRouteHarness({ onEventsPress = jest.fn() }: { onEventsPress?: (query: string) => void }) {
+function ExploreRouteHarness({ onEventsPress = jest.fn(), onMapPress = jest.fn(), onSurprisePress = jest.fn() }: { onEventsPress?: (query: string) => void; onMapPress?: (query: string) => void; onSurprisePress?: () => void }) {
   const [, refresh] = useReducer((count: number) => count + 1, 0);
   return (
     <View>
       <Pressable accessibilityRole="button" accessibilityLabel="Open Parks shortcut" onPress={() => { mockRouteParams = { category: 'Parks' }; refresh(); }} />
-      <ExploreScreen onPlacePress={jest.fn()} onEventsPress={onEventsPress} />
+      <ExploreScreen onPlacePress={jest.fn()} onEventsPress={onEventsPress} onMapPress={onMapPress} onSurprisePress={onSurprisePress} />
     </View>
   );
 }
 
 describe('Home category handoff to Explore', () => {
+  test('renders approved light Explore default with header actions, popular searches, and collections', async () => {
+    mockRouteParams = {};
+    await renderExplore();
+
+    expect(screen.getByRole('header', { name: 'Explore' })).toBeTruthy();
+    expect(screen.getByText('Near Sector 29')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Pharmacy, kirana, coffee, salon...')).toBeTruthy();
+    expect(screen.getByText('POPULAR SEARCHES')).toBeTruthy();
+    expect(screen.getByText('pharmacy near me')).toBeTruthy();
+    expect(screen.getByText('NEW IN TOWN STARTER PACK')).toBeTruthy();
+    expect(screen.getByText('Demo data')).toBeTruthy();
+    expect(screen.queryByText('Explore your city.')).toBeNull();
+    expect(screen.queryByText(/Gurugram listings/)).toBeNull();
+    expect(screen.queryByText(/\d+ PLACES/)).toBeNull();
+  });
+
+  test('header actions reach existing Map and Surprise Me handlers', async () => {
+    const onMapPress = jest.fn();
+    const onSurprisePress = jest.fn();
+    mockRouteParams = { query: 'coffee' };
+    await renderExplore(undefined, onMapPress, onSurprisePress);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Open Map' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Surprise Me' }));
+    expect(onMapPress).toHaveBeenCalledWith('coffee');
+    expect(onSurprisePress).toHaveBeenCalledTimes(1);
+  });
+
+  test('popular search switches to results and clear returns to default sections', async () => {
+    mockRouteParams = {};
+    await renderExplore();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'pharmacy near me' }));
+    expect(await screen.findByText('Kavach Pharmacy')).toBeTruthy();
+    expect(screen.queryByText('POPULAR SEARCHES')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByText('POPULAR SEARCHES')).toBeTruthy();
+    expect(screen.queryByText('Kavach Pharmacy')).toBeNull();
+  });
+
+  test('opening a collection shows only its curated places and returns to default Explore', async () => {
+    mockRouteParams = {};
+    await renderExplore();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'NEW IN TOWN STARTER PACK' }));
+    expect(await screen.findByText('Galleria Market')).toBeTruthy();
+    expect(screen.getByText('Leisure Valley Park')).toBeTruthy();
+    expect(screen.getByText('DLF CyberHub')).toBeTruthy();
+    expect(screen.getByText('Sadar Bazaar')).toBeTruthy();
+    expect(screen.queryByText('Kavach Pharmacy')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to Explore' }));
+    expect(screen.getByText('POPULAR SEARCHES')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to Explore' })).toBeNull();
+  });
+
+  test('category filter narrows results to places in selected collection', async () => {
+    mockRouteParams = {};
+    await renderExplore();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'NEW IN TOWN STARTER PACK' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Markets' }));
+    expect(await screen.findByText('Galleria Market')).toBeTruthy();
+    expect(screen.getByText('Sadar Bazaar')).toBeTruthy();
+    expect(screen.queryByText('Leisure Valley Park')).toBeNull();
+    expect(screen.queryByText('DLF CyberHub')).toBeNull();
+    expect(screen.queryByText('Kavach Pharmacy')).toBeNull();
+  });
+
+  test('selecting a category from a collection clears the collection before filtering', async () => {
+    mockRouteParams = {};
+    await renderExplore();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'SLOW TABLES, LONG CHATS' }));
+    expect(await screen.findByText('Second Draft Coffee')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Clubs' }));
+
+    expect(await screen.findByText('Low Tide Listening Room')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to Explore' })).toBeNull();
+    expect(screen.queryByText('Second Draft Coffee')).toBeNull();
+  });
+
   test('updates selected category when Home opens another shortcut after Explore is mounted', async () => {
     mockRouteParams = { category: 'Pharmacy' };
-    renderExplore();
+    await renderExplore();
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Pharmacy' }).props.accessibilityState.selected).toBe(true));
     expect(await screen.findByText('Kavach Pharmacy')).toBeTruthy();

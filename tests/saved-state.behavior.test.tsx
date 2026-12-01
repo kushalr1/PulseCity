@@ -3,7 +3,7 @@ import { describe, expect, test } from '@jest/globals';
 import { decodeStoredAppState, resolveSavedPlace } from '@/features/storage/storage-schema';
 
 describe('saved state storage', () => {
-  test('decodes versioned saved-place metadata for offline display', () => {
+  test('migrates version 1 saved-place metadata for offline display', () => {
     const state = decodeStoredAppState(JSON.stringify({
       version: 1,
       selectedArea: { name: 'Sector 29', city: 'Gurugram' },
@@ -14,7 +14,7 @@ describe('saved state storage', () => {
     }));
 
     expect(state.savedPlaces[0].cached.name).toBe('Kettle & Kulhad');
-    expect(state.version).toBe(1);
+    expect(state.version).toBe(2);
   });
 
   test('marks removed demo place as no longer available and retains cached details', () => {

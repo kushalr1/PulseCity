@@ -1,4 +1,4 @@
-import { describe, expect, jest, test } from '@jest/globals';
+import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -9,14 +9,18 @@ jest.mock('react-native-reanimated', () => {
     __esModule: true,
     default: { View, ScrollView },
     View,
+    runOnUI: (callback: (...args: unknown[]) => unknown) => callback,
     runOnJS: (callback: (...args: unknown[]) => unknown) => callback,
-    useAnimatedReaction: (prepare: () => unknown, react: (next: unknown, previous: unknown) => void, dependencies?: unknown[]) => {
+    // Re-evaluates after every render, like the UI runtime reacting to shared-value writes.
+    useAnimatedReaction: (prepare: () => unknown, react: (next: unknown, previous: unknown) => void) => {
       const previous = React.useRef(undefined);
       React.useEffect(() => {
         const next = prepare();
-        react(next, previous.current);
+        if (next === previous.current) return;
+        const before = previous.current;
         previous.current = next;
-      }, dependencies ?? []);
+        react(next, before);
+      });
     },
     useAnimatedScrollHandler: (handlers: unknown) => handlers,
     cancelAnimation: () => undefined,
@@ -24,13 +28,14 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedStyle: (factory: () => object) => factory(),
     useDerivedValue: (factory: () => unknown) => ({ value: factory() }),
     useReducedMotion: () => false,
-    useSharedValue: (value: unknown) => ({ value }),
+    // Stable per call site so UI-thread writes survive re-renders.
+    useSharedValue: (value: unknown) => React.useRef({ value }).current,
     withRepeat: (animation: unknown) => animation,
     withTiming: (value: unknown) => value,
   };
 });
 jest.mock('expo-image', () => ({ Image: Object.assign(require('react-native').Image, { prefetch: async () => true }) }));
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]) }));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('@/features/weather/weather-chip', () => ({ WeatherChip: () => null }));
 
@@ -41,27 +46,30 @@ import HomeScreen from '@/features/home/presentation/home-screen';
 import { PlacesProvider } from '@/providers/places-provider';
 import { AppBootstrapProvider } from '@/providers/app-bootstrap-provider';
 import { CityWorldMoodProvider } from '@/providers/city-world-mood-provider';
-import { CityWorldTransitionProvider } from '@/providers/city-world-transition-provider';
 
 function renderHome(
   onExplorePress = jest.fn(),
   onSavedPress = jest.fn(),
   onPlacePress = jest.fn(),
   onCityWorldPress = jest.fn(),
+  onNotificationsPress = jest.fn(),
+  onEventsPress = jest.fn(),
+  onAllCategoriesPress?: () => void,
 ) {
   return render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, right: 0, bottom: 34, left: 0 } }}>
       <AppBootstrapProvider>
         <PlacesProvider>
           <CityWorldMoodProvider>
-            <CityWorldTransitionProvider>
-              <HomeScreen
-                onSavedPress={onSavedPress}
-                onExplorePress={onExplorePress}
-                onPlacePress={onPlacePress}
-                onCityWorldPress={onCityWorldPress}
-              />
-            </CityWorldTransitionProvider>
+            <HomeScreen
+              onSavedPress={onSavedPress}
+              onExplorePress={onExplorePress}
+              onPlacePress={onPlacePress}
+              onCityWorldPress={onCityWorldPress}
+              onNotificationsPress={onNotificationsPress}
+              onEventsPress={onEventsPress}
+              onAllCategoriesPress={onAllCategoriesPress}
+            />
           </CityWorldMoodProvider>
         </PlacesProvider>
       </AppBootstrapProvider>
@@ -70,6 +78,10 @@ function renderHome(
 }
 
 describe('PulseCity Home essentials', () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
   test('shows Gurugram demo location and all eight everyday categories', async () => {
     await renderHome();
 
@@ -82,7 +94,7 @@ describe('PulseCity Home essentials', () => {
     expect(screen.getByTestId('home-hero-container')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Appearance' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Saved places' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Notifications, coming soon' }).props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Notifications' }).props.accessibilityState?.disabled).not.toBe(true);
     expect(screen.queryByText('STATIC CITY WORLD PREVIEW')).toBeNull();
     expect(screen.queryByText(/Live · Gurugram/)).toBeNull();
     expect(within(screen.getByTestId('city-world-card')).getByText('This evening')).toBeTruthy();
@@ -92,7 +104,7 @@ describe('PulseCity Home essentials', () => {
     expect(screen.getByRole('header', { name: 'Happening this week' })).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Collections' })).toBeTruthy();
     expect(screen.getAllByText('Kettle & Kulhad').length).toBeGreaterThan(0);
-    expect(screen.getByText('Leisure Valley Park')).toBeTruthy();
+    expect(screen.getAllByText('Leisure Valley Park').length).toBeGreaterThan(0);
     expect(screen.queryByText('Sample places')).toBeNull();
     expect(screen.queryByText('Form House')).toBeNull();
 
@@ -173,6 +185,15 @@ describe('PulseCity Home essentials', () => {
     expect(onExplorePress).toHaveBeenCalledTimes(3);
   });
 
+  test('Everyday essentials All opens the dedicated All categories screen callback', async () => {
+    const onAllCategoriesPress = jest.fn();
+    const onExplorePress = jest.fn();
+    await renderHome(onExplorePress, jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn(), onAllCategoriesPress);
+    await fireEvent.press(screen.getByRole('button', { name: 'Explore all places' }));
+    expect(onAllCategoriesPress).toHaveBeenCalledTimes(1);
+    expect(onExplorePress).not.toHaveBeenCalled();
+  });
+
   test('Tonight pick opens its matching Place Details ID', async () => {
     const onPlacePress = jest.fn();
     await renderHome(jest.fn(), jest.fn(), onPlacePress);
@@ -221,18 +242,33 @@ describe('PulseCity Home essentials', () => {
     expect(within(districts).getByText('Galleria')).toBeTruthy();
   });
 
-  test('keeps fixed hero and preview transition slots and avoids per-mood Skia image loading', async () => {
+  test('mood chip changes mood on release only, so a drag over the chip row never selects', async () => {
+    await renderHome();
+    await waitFor(() => expect(screen.getByTestId('mood-chip-social').props.accessibilityState.disabled).toBe(false));
+
+    // A horizontal drag starts with press-in and then cancels the press without a release.
+    await fireEvent(screen.getByTestId('mood-chip-social'), 'pressIn');
+    await fireEvent(screen.getByTestId('mood-chip-social'), 'pressOut');
+    expect(screen.getByText('LATER TODAY · CHILL')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('mood-chip-social'));
+    expect(screen.getByText('LATER TODAY · SOCIAL')).toBeTruthy();
+  });
+
+  test('mood sweep keeps the same six permanent slots (one per mood) mounted and never loads Skia images per mood', async () => {
     await renderHome();
     await waitFor(() => expect(screen.getByTestId('mood-chip-social').props.accessibilityState.disabled).toBe(false));
     (useImage as jest.Mock).mockClear();
+    const slotIds = [0, 1, 2, 3, 4, 5].map((index) => `home-hero-slot-${index}`);
+    const before = slotIds.map((id) => screen.getByTestId(id));
 
-    await fireEvent.press(screen.getByText('Social'));
-    await fireEvent.press(screen.getByText('Nature'));
+    for (const label of ['Social', 'Nature', 'Active', 'Foodie', 'Explore']) await fireEvent.press(screen.getByText(label));
 
-    expect(screen.getByTestId('home-hero-from')).toBeTruthy();
-    expect(screen.getByTestId('home-hero-to')).toBeTruthy();
-    expect(screen.getByTestId('city-world-from')).toBeTruthy();
-    expect(screen.getByTestId('city-world-to')).toBeTruthy();
+    expect(screen.getByText('LATER TODAY · EXPLORE')).toBeTruthy();
+    expect(slotIds.map((id) => screen.getAllByTestId(id))).toEqual(slotIds.map(() => [expect.anything()]));
+    // Same host instances: a mood change re-points a slot, it never remounts one.
+    slotIds.forEach((id, index) => expect(screen.getByTestId(id)).toBe(before[index]));
+    expect(screen.getAllByTestId(/^city-world-slot-\d$/)).toHaveLength(6);
     expect((useImage as jest.Mock).mock.calls).toHaveLength(0);
   });
 

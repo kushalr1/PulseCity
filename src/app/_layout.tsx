@@ -1,4 +1,4 @@
-import { DarkTheme, ThemeProvider, Stack } from 'expo-router';
+import { DefaultTheme, ThemeProvider, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -18,7 +18,6 @@ import { InterTight_800ExtraBold } from '@expo-google-fonts/inter-tight/800Extra
 import { PlacesProvider } from '@/providers/places-provider';
 import { AppBootstrapProvider, useAppBootstrap } from '@/providers/app-bootstrap-provider';
 import { CityWorldMoodProvider } from '@/providers/city-world-mood-provider';
-import { CityWorldTransitionProvider } from '@/providers/city-world-transition-provider';
 import { getSceneSet } from '@/features/home/scene-registry';
 import { preloadSceneSources } from '@/features/home/application/scene-preloader';
 import { colors } from '@/constants/theme';
@@ -42,9 +41,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AppBootstrapProvider>
         <CityWorldMoodProvider>
-          <CityWorldTransitionProvider>
-            <AppShell fontsLoaded={fontsLoaded} />
-          </CityWorldTransitionProvider>
+          <AppShell fontsLoaded={fontsLoaded} />
         </CityWorldMoodProvider>
       </AppBootstrapProvider>
     </GestureHandlerRootView>
@@ -70,11 +67,14 @@ function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
 
   return (
     <PlacesProvider>
-      <ThemeProvider value={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: colors.background } }}>
-        <StatusBar style="light" />
+      <ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.background } }}>
+        <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="all-categories" options={{ animation: 'default', gestureEnabled: true }} />
           <Stack.Screen name="saved" />
+          <Stack.Screen name="notifications" options={{ animation: 'default', gestureEnabled: true }} />
+          <Stack.Screen name="sign-in" options={{ animation: 'default', gestureEnabled: true }} />
           <Stack.Screen name="place/[id]" options={{ animation: 'default', gestureEnabled: true }} />
           <Stack.Screen name="city-world" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: true }} />
           {__DEV__ ? <Stack.Screen name="map-test" /> : null}

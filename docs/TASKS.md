@@ -46,9 +46,11 @@ Updated: 2026-11-26. Status reflects repo and recorded evidence; remaining work 
 
 ## Task 8 — Map and camera behavior
 
-**Status: Not started.** Current tab says “Map discovery arrives in a later PulseCity milestone.”
+**Status: Implemented; iPhone review complete for current acceptance.** OSM map, Gurugram demo markers, camera controls, post-pan search, zoom helpers, selection sheet and directions rules are present. Automated zoom tests pass. The supplied iPhone clips and owner confirmation cover OSM tiles/attribution, pan/search-area, category changes, pinch zoom, tab-return camera persistence, place-sheet gestures, hospital-pin exclusion, zoom mapping, fictional no-address behavior, and directions for Sector 29 Market and Leisure Valley Park. Other landmark directions were not individually exercised. Android verification is deferred.
 
-**Acceptance criteria:** OSM UrlTile with visible attribution; Gurugram real/fictional marker rules and hospital pin exclusion; free pan with no snap-back; “Search this area” only after user pan; category filter never moves camera; camera persists across tab switches; radius zoom fits at 10–16; Open in Map uses landmark 16 / area 14; pinch remains enabled; no rerender/camera movement mid-gesture; gesture-safe sheet; real landmark directions open system maps using correct query; fictional listings show no-real-address message. Cover pure zoom rules with automated tests. Verify gestures and map handoff on physical iPhone and Android.
+**Acceptance criteria:** OSM UrlTile with visible attribution; Gurugram real/fictional marker rules and hospital pin exclusion; free pan with no snap-back; “Search this area” only after user pan; category filter never moves camera; camera persists across tab switches; radius zoom fits at 10–16; Open in Map uses landmark 16 / area 14; pinch remains enabled; no rerender/camera movement mid-gesture; gesture-safe sheet; real landmark directions open Apple Maps using the correct query; fictional listings show no-real-address message. Cover pure zoom rules with automated tests. **Current device acceptance is physical iPhone only. Android verification is deferred to Android follow-ups.**
+
+**Limits:** exact rendered zoom appearance was not visually measured; the 16/14 values are verified by source and automated tests. Directions were owner-confirmed for Sector 29 Market and Leisure Valley Park; do not assume every other landmark query was tested. Android checks remain in Android follow-ups and do not block current acceptance.
 
 ## Task 9 — Events, notifications, profile, demo auth
 
@@ -77,6 +79,7 @@ The latest saved full simulator audit is `review-evidence/pass9-self-audit/final
 
 ## Android follow-ups
 
+- Task 8 Android map review is deferred; before Android release, verify OSM live tiles/attribution, pan/pinch, Search this area, camera persistence, category behavior, sheet gestures, marker rules, zoom levels, and Google Maps/system directions handoff.
 - Verify Syne/Inter Tight weights and `₹`, `≈`, `·` glyphs render without system fallback.
 - Verify all text inputs are ≥16 pt and touch targets ≥44 pt; `includeFontPadding: false` and vertical centering for mood chip labels.
 - Mood-chip glow may use a larger blurred circle or be skipped if native shadow differs.

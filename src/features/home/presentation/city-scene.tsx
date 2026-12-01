@@ -1,11 +1,14 @@
 import { Image } from 'expo-image';
 import { Canvas, Group, Image as SkiaImage } from '@shopify/react-native-skia';
-import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
+  runOnJS,
+  useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withRepeat,
@@ -15,11 +18,11 @@ import Animated, {
 
 import type { SceneLayer } from './city-scene-spec';
 import { getSceneSet, type SceneMood, type SceneTheme } from '../scene-registry';
-import { useCityWorldTransition } from '@/providers/city-world-transition-provider';
 import { useCityWorldMood } from '@/providers/city-world-mood-provider';
 import { getPredecodedSceneImage } from '../application/scene-preloader';
 import { windowLightLayers } from '../window-light-assets';
-import { getWindowLightUniforms, interpolateWindowPalette, type WindowPalette } from '../application/window-light-transition';
+import { initialSlotMoods, retargetSlots, SCENE_MOODS, slotLayerWeight, type MoodWeights } from '../application/scene-transition-opacity';
+import { getWindowLightUniforms, interpolateWindowPalette, snapshotWindowPalette, type WindowPalette } from '../application/window-light-transition';
 import { WindowLightsCanvas } from './window-lights-canvas';
 import { useSceneTransitionProgressLog } from './use-scene-transition-progress-log';
 import { SceneTransitionLayer } from './scene-transition-layer';
@@ -40,69 +43,118 @@ type CitySceneProps = {
   mood?: SceneMood;
   focused?: boolean;
   windowBlend?: { from: WindowPalette; to: WindowPalette };
+  windowBlendLive?: SharedValue<{ from: WindowPalette; to: WindowPalette }>;
+  /** One train position per surface, shared by every mood layer so fading layers stay aligned. */
+  surfaceTrainDistance?: SharedValue<number>;
   windowProgress?: SharedValue<number>;
 };
 
 type SceneSize = { width: number; height: number };
 
+// Permanent slots per surface (never mounted or unmounted), one per mood. A slot never changes source, so a
+// mood change needs no React commit before its layers can fade in (a re-pointed slot popped in late, with the
+// whole fade already elapsed, when the commit was slow, e.g. four rapid taps).
+const SLOT_COUNT = SCENE_MOODS.length;
+// The top slot also draws the window lights, so lights stay above every other slot's layers.
+const LIGHT_SLOT = SLOT_COUNT - 1;
+
+type LightBlend = { from: WindowPalette; to: WindowPalette };
+/** UI-thread state of a surface: the weights and light blend belonging to transition `id`. */
+type SurfaceDisplay = { id: number; weights: MoodWeights; blend: LightBlend };
+
+/** Which e to evaluate `display` at: its own live progress, or the held frame until this surface catches up. */
+function displayProgress(display: SurfaceDisplay, activeId: number, progress: number, held: number) {
+  'worklet';
+  return display.id === activeId ? progress : held;
+}
+
+function scenePalette(name: CitySceneName, theme: SceneTheme, mood: SceneMood) {
+  return (getSceneSet(name, theme, mood).scene as any).palette as WindowPalette;
+}
+
+function settledDisplay(id: number, mood: SceneMood, palette: WindowPalette): SurfaceDisplay {
+  return { id, weights: { target: mood, start: 1, frozen: {} }, blend: { from: palette, to: palette } };
+}
+
 function CitySceneImpl({ name, active, testID, theme = 'city', mood = 'chill', focused }: CitySceneProps) {
-  const initialPalette = (getSceneSet(name, theme, mood).scene as any).palette as WindowPalette;
-  const { progress: windowProgress, previousProgress, transitionFromMood } = useCityWorldMood();
-  const [windowBlend, setWindowBlend] = useState(() => ({ from: initialPalette, to: initialPalette }));
-  const windowBlendRef = useRef(windowBlend);
-  const requested = useRef({ theme, mood });
-  const surfaceTransitionActive = transitionFromMood !== null;
-  const surfaceFromMood = surfaceTransitionActive ? transitionFromMood : mood;
-  const surfaceProgress = windowProgress;
-  const windowBlendKeys = { from: `${name}/${theme}/${surfaceFromMood}`, to: `${name}/${theme}/${mood}` };
+  const { progress, transitionFromMood, activeTransitionId, heldAtActivation, targetMood } = useCityWorldMood();
+  const palettes = useMemo(() => Object.fromEntries(SCENE_MOODS.map((item) => [item, scenePalette(name, theme, item)])) as Record<SceneMood, WindowPalette>, [name, theme]);
+  const targetPalette = palettes[mood];
+
+  // JS only mirrors the UI thread's slot assignment so each slot renders the assets of the mood assigned to it.
+  const [slotState, setSlotState] = useState({ theme, moods: initialSlotMoods(mood, SLOT_COUNT) });
+  let slotMoods = slotState.moods;
+  if (slotState.theme !== theme) {
+    slotMoods = initialSlotMoods(mood, SLOT_COUNT);
+    setSlotState({ theme, moods: slotMoods });
+  }
+  const setSlotMoods = useCallback((moods: SceneMood[]) => setSlotState((current) => ({ ...current, moods })), []);
+
+  // The UI thread owns what is on screen and which mood each slot is assigned; the freeze happens there.
+  const display = useSharedValue<SurfaceDisplay>(settledDisplay(activeTransitionId.value, mood, targetPalette));
+  const assigned = useSharedValue<SceneMood[]>(slotMoods);
+  const rendered = useSharedValue<SceneMood[]>(slotMoods);
+  const themeRef = useRef(theme);
+  useLayoutEffect(() => {
+    rendered.value = slotMoods;
+    if (themeRef.current !== theme) {
+      themeRef.current = theme;
+      assigned.value = slotMoods;
+      display.value = settledDisplay(activeTransitionId.value, mood, targetPalette);
+    }
+  }, [activeTransitionId, assigned, display, mood, rendered, slotMoods, targetPalette, theme]);
+  // Starts in the frame the provider activates the transition: no React state is involved.
+  useAnimatedReaction(() => activeTransitionId.value, (activeId) => {
+    const current = display.value;
+    if (activeId === current.id) return;
+    const next = targetMood.value;
+    const held = heldAtActivation.value;
+    const fromPalette = snapshotWindowPalette(current.blend.from, current.blend.to, held);
+    const step = retargetSlots(current.weights, assigned.value, rendered.value, held, next);
+    if (step.swapped) {
+      assigned.value = step.slots;
+      runOnJS(setSlotMoods)(step.slots);
+    }
+    const weights = step.weights;
+    display.value = { id: activeId, weights, blend: { from: fromPalette, to: palettes[next] } };
+  }, [palettes]);
+
+  // The same eased progress drives base opacity and the light `litCode`/`win`/haze blend.
+  const lightBlend = useDerivedValue(() => display.value.blend);
+  const surfaceTrainDistance = useSharedValue(0);
+  const lightProgress = useDerivedValue(() => displayProgress(display.value, activeTransitionId.value, progress.value, heldAtActivation.value));
 
   useEffect(() => {
-    const next = { theme, mood };
-    if (requested.current.theme === theme && requested.current.mood === mood) return;
-    const previousBlend = windowBlendRef.current;
-    const currentPalette = interpolateWindowPalette(previousBlend.from, previousBlend.to, previousProgress);
-    const snapshot: WindowPalette = {
-      lit: currentPalette.lit,
-      win: currentPalette.win.map((channel) => channel * 255) as unknown as WindowPalette['win'],
-      haze: currentPalette.haze.map((channel) => channel * 255) as unknown as WindowPalette['haze'],
-      hazeAlpha: currentPalette.hazeAlpha,
-    };
-    const targetPalette = (getSceneSet(name, theme, mood).scene as any).palette as WindowPalette;
     const paletteKey = `${theme}/${mood}`;
-    if (__DEV__ && lastLoggedWindowPaletteKey !== paletteKey) {
-      lastLoggedWindowPaletteKey = paletteKey;
-      console.info('[WindowLights] mood uniforms', {
-        theme,
-        mood,
-        ...getWindowLightUniforms(interpolateWindowPalette(targetPalette, targetPalette, 1), 'mid'),
-        hazeTopPt: windowLightLayers[name].mid.hazeTopPt ?? null,
-      });
-    }
-    const nextBlend = { from: snapshot, to: targetPalette };
-    windowBlendRef.current = nextBlend;
-    setWindowBlend(nextBlend);
-    requested.current = next;
-  }, [mood, name, previousProgress, theme]);
+    if (!__DEV__ || lastLoggedWindowPaletteKey === paletteKey) return;
+    lastLoggedWindowPaletteKey = paletteKey;
+    console.info('[WindowLights] mood uniforms', { theme, mood, ...getWindowLightUniforms(interpolateWindowPalette(targetPalette, targetPalette, 1), 'mid'), hazeTopPt: windowLightLayers[name].mid.hazeTopPt ?? null });
+  }, [mood, name, targetPalette, theme]);
+  const staticBlend = useMemo(() => ({ from: targetPalette, to: targetPalette }), [targetPalette]);
+  useSceneTransitionProgressLog(name, `${name}/${theme}/${transitionFromMood ?? mood}`, `${name}/${theme}/${mood}`, staticBlend.from, staticBlend.to, lightProgress);
 
-  useSceneTransitionProgressLog(name, windowBlendKeys.from, windowBlendKeys.to, windowBlend.from, windowBlend.to, surfaceProgress);
-
-  const fromRole = surfaceTransitionActive ? 'outgoing' : 'steady';
-  const toRole = surfaceTransitionActive ? 'incoming' : 'steady';
-  const fromOpacity = surfaceTransitionActive ? 1 : 0;
-  const toOpacity = surfaceTransitionActive ? 0 : 1;
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-    <SceneTransitionLayer progress={surfaceProgress} role={fromRole} initialOpacity={fromOpacity} applyOpacity={false} testID={`${testID}-from`}>
-      {(sceneOpacity) => <CitySceneLayers name={name} active={active && surfaceTransitionActive} testID={`${testID}-from`} mood={surfaceFromMood} theme={theme} focused={focused ?? true} windowBlend={windowBlend} windowProgress={surfaceProgress} sceneOpacity={sceneOpacity} drawLights={false} animateEntrance={false} />}
-    </SceneTransitionLayer>
-    <SceneTransitionLayer progress={surfaceProgress} role={toRole} initialOpacity={toOpacity} applyOpacity={false} testID={`${testID}-to`}>
-      {(sceneOpacity) => <CitySceneLayers name={name} active={active} testID={testID} mood={mood} theme={theme} focused={focused ?? true} windowBlend={windowBlend} windowProgress={surfaceProgress} sceneOpacity={sceneOpacity} animateEntrance />}
-    </SceneTransitionLayer>
+    {slotMoods.map((slotMood, index) => {
+      const hasLights = index === LIGHT_SLOT;
+      return <MoodSlot key={`slot-${index}`} index={index} display={display} assigned={assigned} rendered={rendered} activeTransitionId={activeTransitionId} progress={progress} held={heldAtActivation} testID={`${testID}-slot-${index}`}>
+        {(sceneOpacity) => <CitySceneLayers name={name} active={active} testID={hasLights ? testID : `${testID}-slot-${index}-scene`} mood={slotMood} theme={theme} focused={focused ?? true} windowBlend={hasLights ? staticBlend : undefined} windowBlendLive={hasLights ? lightBlend : undefined} windowProgress={hasLights ? lightProgress : undefined} surfaceTrainDistance={surfaceTrainDistance} sceneOpacity={sceneOpacity} drawLights={hasLights} animateEntrance />}
+      </MoodSlot>;
+    })}
   </View>;
+}
+
+/** One permanent slot; its weight follows the shared progress for whichever mood the UI thread assigned to it. */
+function MoodSlot({ index, display, assigned, rendered, activeTransitionId, progress, held, testID, children }: { index: number; display: SharedValue<SurfaceDisplay>; assigned: SharedValue<SceneMood[]>; rendered: SharedValue<SceneMood[]>; activeTransitionId: SharedValue<number>; progress: SharedValue<number>; held: SharedValue<number>; testID: string; children: (opacity: SharedValue<number>) => ReactNode }) {
+  const opacity = useDerivedValue(() => {
+    const d = display.value;
+    return slotLayerWeight(d.weights, assigned.value[index], rendered.value[index], displayProgress(d, activeTransitionId.value, progress.value, held.value));
+  });
+  return <SceneTransitionLayer opacity={opacity} applyOpacity={false} testID={testID}>{children}</SceneTransitionLayer>;
 }
 
 export const CityScene = memo(CitySceneImpl);
 
-function CitySceneLayers({ name, active, testID, mood = 'chill', theme = 'city', focused, windowBlend, windowProgress, sceneOpacity, drawLights = true, animateEntrance = false }: CitySceneProps & { sceneOpacity: SharedValue<number>; drawLights?: boolean; animateEntrance?: boolean }) {
+const CitySceneLayers = memo(function CitySceneLayers({ name, active, testID, mood = 'chill', theme = 'city', focused, windowBlend, windowBlendLive, windowProgress, surfaceTrainDistance, sceneOpacity, drawLights = true, animateEntrance = false }: CitySceneProps & { sceneOpacity: SharedValue<number>; drawLights?: boolean; animateEntrance?: boolean }) {
   const assetSet = getSceneSet(name, theme, mood);
   const scene = assetSet.scene as any;
   const layers = useMemo(() => Object.fromEntries(assetSet.assets.map((asset) => [asset.name, asset])), [assetSet]);
@@ -113,8 +165,7 @@ function CitySceneLayers({ name, active, testID, mood = 'chill', theme = 'city',
   const clock = useSharedValue(0);
   const entrance = useSharedValue(0);
   const trainDistance = useSharedValue(0);
-  const transition = useCityWorldTransition();
-  const sharedTrainDistance = name === 'preview' ? transition.trainDistance : null;
+  const sharedTrainDistance = name === 'preview' ? surfaceTrainDistance ?? null : null;
   const trainMotion = sharedTrainDistance ?? trainDistance;
   const [size, setSize] = useState<SceneSize>(() => ({ width: spec.artboardPt[0], height: spec.artboardPt[1] }));
   const isHero = name === 'hero';
@@ -135,7 +186,10 @@ function CitySceneLayers({ name, active, testID, mood = 'chill', theme = 'city',
     cancelAnimation(clock);
     if (!sharedTrainDistance) cancelAnimation(trainDistance);
 
-    if (!active || (!focused && !transition.active) || reduceMotion) {
+    // Blur (e.g. a route push) only pauses in place: snapping to 0 here made Home jump under the sliding screen.
+    if (active && !focused && !reduceMotion) return;
+
+    if (!active || reduceMotion) {
       camera.value = 0;
       clock.value = 0;
       if (!sharedTrainDistance) trainDistance.value = 0;
@@ -174,7 +228,7 @@ function CitySceneLayers({ name, active, testID, mood = 'chill', theme = 'city',
       cancelAnimation(clock);
       if (!sharedTrainDistance) cancelAnimation(trainDistance);
     };
-  }, [active, animateEntrance, camera, cameraSpeedPtPerS, clock, entrance, focused, isHero, maxCameraPt, name, reduceMotion, trainDistance, trainMotion, sharedTrainDistance, transition.active, previewTravelDistance]);
+  }, [active, animateEntrance, camera, cameraSpeedPtPerS, clock, entrance, focused, isHero, maxCameraPt, name, reduceMotion, trainDistance, trainMotion, sharedTrainDistance, previewTravelDistance]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -224,6 +278,7 @@ function CitySceneLayers({ name, active, testID, mood = 'chill', theme = 'city',
           camera={camera}
           from={windowBlend.from}
           to={windowBlend.to}
+          liveBlend={windowBlendLive}
           progress={windowProgress}
           capSource={cap?.source}
           capY={cap?.offsetYPt ?? 0}
@@ -413,7 +468,7 @@ function CitySceneLayers({ name, active, testID, mood = 'chill', theme = 'city',
       ) : null}
     </View>
   );
-}
+});
 
 function WinterSnowman({ scene, layers, scale, camera, clock, testID }: { scene: any; layers: Record<string, any>; scale: number; camera: SharedValue<number>; clock: SharedValue<number>; testID: string }) {
   const snowman = scene.snowman;

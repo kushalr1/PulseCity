@@ -4,6 +4,9 @@ export const eventIllustrations: Record<string, number> = {
   'acoustic': require('../../../../assets/illustrations/events/city/acoustic.png'),
   'clay-night': require('../../../../assets/illustrations/events/city/clay-night.png'),
   'open-mic': require('../../../../assets/illustrations/events/city/open-mic.png'),
+  'run-club': require('../../../../assets/illustrations/events/city/run-club.png'),
+  'birds': require('../../../../assets/illustrations/events/city/birds.png'),
+  'sketch': require('../../../../assets/illustrations/events/city/sketch.png'),
 };
 
 export const collectionIllustrations: Record<string, number> = {

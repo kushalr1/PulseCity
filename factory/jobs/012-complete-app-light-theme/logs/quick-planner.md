@@ -1,0 +1,1 @@
+Fast plan prepared from user intake and current shared-token architecture. No blocking requirement question: preserved original illustration colors while migrating surrounding surfaces to light. Scope is large because every app route, global chrome, and sheets are included; platform/device visuals remain part of verification.

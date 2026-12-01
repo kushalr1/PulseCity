@@ -1,5 +1,7 @@
 # PulseCity approved design, as built
 
+Explore, Events, Profile and All categories must match docs/specs/EXPLORE-EVENTS-DESIGN.md and design-refs/.
+
 Updated: 2026-11-26. This document combines the approved v2.3 recordings, later owner decisions, and current implementation. Owner decisions in `docs/DECISIONS.md` override earlier conflicting design copy.
 
 ## Product and location
@@ -70,7 +72,7 @@ Hospitals are only these six user-supplied real records: Medanta – The Medicit
 
 ## Map and platform rules
 
-Map is still a placeholder tab. Approved implementation is `react-native-maps` with OSM `UrlTile` and visible © OpenStreetMap contributors attribution, demo only, no tile prefetch/offline caching. Free pan; no snap-back to Sector 29. Only a user pan reveals “Search this area”; category changes never move camera; camera persists across tab switches. Radius-fit zoom clamps 10–16; Open in Map is zoom 16 for a landmark and 14 for an area. Never disable pinch zoom or rerender/move the map mid-gesture; sheet must not block map gestures. Directions hand off to Apple Maps on iOS / Google Maps when available on Android for real landmarks only; fictional listings show the no-real-address message.
+Map implementation is present in the Map tab. It uses `react-native-maps` with OSM `UrlTile` and visible © OpenStreetMap contributors attribution, demo only, no tile prefetch/offline caching. Free pan; no snap-back to Sector 29. Only a user pan reveals “Search this area”; category changes never move camera; camera persists across tab switches. Radius-fit zoom clamps 10–16; Open in Map is zoom 16 for a landmark and 14 for an area. Never disable pinch zoom or rerender/move the map mid-gesture; sheet must not block map gestures. Directions hand off to Apple Maps on iOS / Google Maps when available on Android for real landmarks only; fictional listings show the no-real-address message. **Current acceptance review is iPhone-only; Android map and directions checks are deferred follow-ups.**
 
 All inputs are at least 16 pt; tap targets are at least 44 pt. Syne and Inter Tight are bundled from Expo Google Fonts with OFL licenses. Inter Tight renders `₹`, `≈`, and `·` explicitly; no system font fallback.
 
@@ -80,7 +82,7 @@ All inputs are at least 16 pt; tap targets are at least 44 pt. Syne and Inter Ti
 - Exact Surprise Me timing and Try Again loop need a fresh comparison recording.
 - City World close slide, district sheet camera glide, and place-detail push/back were seen in simulator evidence but require timestamped comparison against approved clips.
 - Pin location icon treatment and cold-reload white flash remain open comparisons. Hero skyline scale looked close but has not been confirmed with a same-frame overlay.
-- Map, Events, Profile tabs remain placeholders; real map gesture, marker, OSM and directions behavior has not been completed or accepted.
-- Final sign-off for animated scenes and map gestures waits on a physical iPhone review.
+- Events and Profile tabs remain placeholders. The Map implementation has passed current iPhone acceptance through the supplied clips, owner-confirmed sheet gestures/directions, and automated/source checks. Exact rendered zoom appearance was not visually measured; the 16/14 values are tested. Directions were confirmed for Sector 29 Market and Leisure Valley Park only; other landmark queries were not individually tested. Android map review is deferred.
+- Final sign-off for animated scenes remains open; Task 8 map review is complete for the current iPhone-only acceptance.
 
 For work status, acceptance criteria, and Android follow-ups, see `docs/TASKS.md`. Owner decisions are recorded in `docs/DECISIONS.md`.

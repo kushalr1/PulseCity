@@ -1,0 +1,571 @@
+{
+ "jobs": [
+  {
+   "id": "012-complete-app-light-theme",
+   "title": "Apply the approved v2.3 light interface theme across all PulseCity screens",
+   "stack": "react-native",
+   "skills": [],
+   "size": "L",
+   "risk": [],
+   "stage": "done",
+   "round": 3,
+   "reviews": {
+    "security": "N/A",
+    "ux": "N/A",
+    "ui": "N/A",
+    "code": "PASS",
+    "tests": "PASS"
+   },
+   "rounds": [
+    {
+     "n": 1,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "CHANGES"
+     }
+    },
+    {
+     "n": 2,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    },
+    {
+     "n": 3,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    }
+   ],
+   "tests": {
+    "total": 8,
+    "pass": 3,
+    "fail": 0,
+    "blocked": 0,
+    "manual": 5
+   },
+   "decision": "APPROVE",
+   "updated": "2026-12-01T13:09:56Z",
+   "lane": "express"
+  },
+  {
+   "id": "011-events-profile-all-categories",
+   "title": "Restyle Events, Profile and All categories to match approved prototype in docs/specs/EXPLORE-EVENTS-DESIGN.md and design-refs",
+   "stack": "react-native",
+   "skills": [],
+   "size": "M",
+   "risk": [],
+   "stage": "done",
+   "round": 4,
+   "reviews": {
+    "security": "N/A",
+    "ux": "N/A",
+    "ui": "N/A",
+    "code": "PASS",
+    "tests": "PASS"
+   },
+   "rounds": [
+    {
+     "n": 2,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    }
+   ],
+   "tests": {
+    "total": 12,
+    "pass": 9,
+    "fail": 0,
+    "blocked": 0,
+    "manual": 3
+   },
+   "decision": "APPROVE",
+   "updated": "2026-12-01T11:47:27Z",
+   "lane": "express"
+  },
+  {
+   "id": "010-explore-light-theme",
+   "title": "Restyle Explore to match approved prototype in docs/specs/EXPLORE-EVENTS-DESIGN.md and design-refs; preserve existing behavior",
+   "stack": "react-native",
+   "skills": [],
+   "size": "M",
+   "risk": [],
+   "stage": "done",
+   "round": 3,
+   "reviews": {
+    "security": "N/A",
+    "ux": "N/A",
+    "ui": "N/A",
+    "code": "PASS",
+    "tests": "CHANGES"
+   },
+   "rounds": [
+    {
+     "n": 2,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "CHANGES"
+     }
+    },
+    {
+     "n": 3,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "CHANGES"
+     }
+    }
+   ],
+   "tests": {
+    "total": 13,
+    "pass": 9,
+    "fail": 1,
+    "blocked": 0,
+    "manual": 3
+   },
+   "decision": "ACCEPT",
+   "updated": "2026-11-30T10:32:39Z",
+   "lane": "express"
+  },
+  {
+   "id": "009-events-notifications-profile-demo-auth",
+   "title": "Task 9: Events, notifications, Profile, and demo sign-in per docs/TASKS.md and docs/DESIGN.md",
+   "stack": "react-native",
+   "skills": [],
+   "size": "L",
+   "risk": [
+    "auth"
+   ],
+   "stage": "done",
+   "round": 8,
+   "reviews": {
+    "security": "carried",
+    "ux": "CHANGES",
+    "ui": "carried",
+    "code": "CHANGES",
+    "tests": "CHANGES"
+   },
+   "rounds": [
+    {
+     "n": 1,
+     "reviews": {
+      "security": "PASS",
+      "ux": "CHANGES",
+      "ui": "CHANGES",
+      "code": "PASS",
+      "tests": "CHANGES"
+     }
+    },
+    {
+     "n": 2,
+     "reviews": {
+      "security": "carried",
+      "ux": "CHANGES",
+      "ui": "PASS",
+      "code": "CHANGES",
+      "tests": "PASS"
+     }
+    },
+    {
+     "n": 3,
+     "reviews": {
+      "security": "carried",
+      "ux": "CHANGES",
+      "ui": "carried",
+      "code": "CHANGES",
+      "tests": "CHANGES"
+     }
+    },
+    {
+     "n": 4,
+     "reviews": {
+      "security": "carried",
+      "ux": "CHANGES",
+      "ui": "carried",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    },
+    {
+     "n": 5,
+     "reviews": {
+      "security": "carried",
+      "ux": "CHANGES",
+      "ui": "carried",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    },
+    {
+     "n": 6,
+     "reviews": {
+      "security": "carried",
+      "ux": "CHANGES",
+      "ui": "carried",
+      "code": "CHANGES",
+      "tests": "CHANGES"
+     }
+    }
+   ],
+   "tests": {
+    "total": 28,
+    "pass": 22,
+    "fail": 1,
+    "blocked": 0,
+    "manual": 4
+   },
+   "decision": "ACCEPT",
+   "updated": "2026-11-30T10:32:39Z"
+  },
+  {
+   "id": "008-map-and-camera-behavior",
+   "title": "Implement approved Task 8 map and camera behavior from docs/TASKS.md and docs/DESIGN.md; plan and tests first, no code until owner review",
+   "stack": "react-native",
+   "skills": [],
+   "size": "M",
+   "risk": [],
+   "stage": "done",
+   "round": 2,
+   "reviews": {
+    "security": "N/A",
+    "ux": "N/A",
+    "ui": "N/A",
+    "code": "PASS",
+    "tests": "PASS"
+   },
+   "rounds": [
+    {
+     "n": 1,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "CHANGES"
+     }
+    },
+    {
+     "n": 2,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    }
+   ],
+   "tests": {
+    "total": 18,
+    "pass": 18,
+    "fail": 0,
+    "blocked": 0,
+    "manual": 0
+   },
+   "decision": "ACCEPT",
+   "updated": "2026-11-27T09:24:51Z",
+   "lane": "express"
+  },
+  {
+   "id": "007-surprise-me-device-qa",
+   "title": "Review remaining Surprise Me visual acceptance on a real iPhone against approved v2.3: first-run 1.50s search + 0.45s lock, Try Again 0.70s search + lock, Skip immediate result, City searchlight, Winter snow swirl, reduced-motion immediate result, demo label and valid Gurugram demo pick. Read-only QA; do not edit app code. Preserve dirty tree; no reset, clean, commit, push, stash, or branch changes. Check supplied recording and focused existing tests; mark missing evidence MANUAL.",
+   "stack": "react-native",
+   "skills": [],
+   "size": "S",
+   "risk": [],
+   "stage": "done",
+   "round": 1,
+   "reviews": {
+    "security": "N/A",
+    "ux": "N/A",
+    "ui": "N/A",
+    "code": "CHANGES",
+    "tests": "CHANGES"
+   },
+   "rounds": [
+    {
+     "n": 1,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "CHANGES",
+      "tests": "CHANGES"
+     }
+    }
+   ],
+   "tests": {
+    "total": 12,
+    "pass": 0,
+    "fail": 0,
+    "blocked": 0,
+    "manual": 0
+   },
+   "decision": null,
+   "updated": "2026-11-26T12:43:21Z",
+   "lane": "express"
+  },
+  {
+   "id": "006-surprise-gurugram-candidate-guard",
+   "title": "Enforce Gurugram-only candidates in Surprise Me: filter non-Gurugram demo places in src/features/city-world/application/city-world-logic.ts and add a regression test. Preserve demo-only, mood, and health-category exclusions. Run focused tests and npm test. Do not change UI or other flows. Preserve existing dirty tree; no reset, clean, commit, push, stash, or branch changes.",
+   "stack": "react-native",
+   "skills": [],
+   "size": "S",
+   "risk": [],
+   "stage": "done",
+   "round": 1,
+   "reviews": {
+    "security": "N/A",
+    "ux": "N/A",
+    "ui": "N/A",
+    "code": "PASS",
+    "tests": "PASS"
+   },
+   "rounds": [
+    {
+     "n": 1,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    }
+   ],
+   "tests": {
+    "total": 5,
+    "pass": 5,
+    "fail": 0,
+    "blocked": 0,
+    "manual": 0
+   },
+   "decision": null,
+   "updated": "2026-11-26T11:57:41Z",
+   "lane": "express"
+  },
+  {
+   "id": "005-surprise-me-review",
+   "title": "Review Surprise Me flow against approved v2.3: search sweep, lock, result card, Try Again, Skip, theme-specific scene, reduced motion, and valid-place exclusions. Inspect the latest simulator evidence; record any difference with timestamps. Review only; do not change app code. Preserve the existing dirty tree; no reset, clean, commit, push, stash, or branch changes. Checks: inspect recordings/specs and run relevant existing tests if feasible; visual acceptance needs an inspected simulator recording.",
+   "stack": "react-native",
+   "skills": [],
+   "size": "S",
+   "risk": [],
+   "stage": "done",
+   "round": 1,
+   "reviews": {
+    "security": "N/A",
+    "ux": "N/A",
+    "ui": "N/A",
+    "code": "PASS",
+    "tests": "PASS"
+   },
+   "rounds": [
+    {
+     "n": 1,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    }
+   ],
+   "tests": {
+    "total": 7,
+    "pass": 2,
+    "fail": 0,
+    "blocked": 0,
+    "manual": 5
+   },
+   "decision": null,
+   "updated": "2026-11-26T11:46:59Z",
+   "lane": "express"
+  },
+  {
+   "id": "004-home-mood-transition-latency",
+   "title": "Remove the remaining Home mood transition start/freeze delay",
+   "stack": "react-native",
+   "skills": [],
+   "size": "M",
+   "risk": [],
+   "stage": "done",
+   "round": 1,
+   "reviews": {
+    "security": "pending",
+    "ux": "pending",
+    "ui": "pending",
+    "code": "pending",
+    "tests": "pending"
+   },
+   "rounds": [],
+   "tests": {
+    "total": 10,
+    "pass": 0,
+    "fail": 0,
+    "blocked": 0,
+    "manual": 0
+   },
+   "decision": "ESCALATE",
+   "updated": "2026-11-26T11:17:54Z",
+   "lane": "express"
+  },
+  {
+   "id": "003-city-world-opening-train-continuity",
+   "title": "Preserve approved preview-to-City-World moving-train continuity during slide-up",
+   "stack": "react-native",
+   "skills": [],
+   "size": "M",
+   "risk": [],
+   "stage": "rejected",
+   "round": 0,
+   "reviews": {
+    "security": "pending",
+    "ux": "pending",
+    "ui": "pending",
+    "code": "pending",
+    "tests": "pending"
+   },
+   "rounds": [],
+   "tests": {
+    "total": 8,
+    "pass": 0,
+    "fail": 0,
+    "blocked": 0,
+    "manual": 0
+   },
+   "decision": null,
+   "updated": "2026-11-26T10:41:48Z",
+   "lane": "express"
+  },
+  {
+   "id": "002-mood-tap-latency",
+   "title": "Remove ~0.4 s tap-to-fade delay on Home mood change",
+   "stack": null,
+   "skills": [],
+   "size": null,
+   "risk": [],
+   "stage": "done",
+   "round": 3,
+   "reviews": {
+    "security": "N/A",
+    "ux": "N/A",
+    "ui": "N/A",
+    "code": "PASS",
+    "tests": "PASS"
+   },
+   "rounds": [
+    {
+     "n": 1,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    },
+    {
+     "n": 2,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    },
+    {
+     "n": 3,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    }
+   ],
+   "tests": {
+    "total": 10,
+    "pass": 8,
+    "fail": 0,
+    "blocked": 0,
+    "manual": 2
+   },
+   "decision": "ESCALATE",
+   "updated": "2026-11-26T09:43:12Z",
+   "lane": "express"
+  },
+  {
+   "id": "001-place-detail-push",
+   "title": "Fix place-detail push animation",
+   "stack": null,
+   "skills": [],
+   "size": null,
+   "risk": [],
+   "stage": "done",
+   "round": 2,
+   "reviews": {
+    "security": "N/A",
+    "ux": "N/A",
+    "ui": "N/A",
+    "code": "PASS",
+    "tests": "PASS"
+   },
+   "rounds": [
+    {
+     "n": 1,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "CHANGES",
+      "tests": "CHANGES"
+     }
+    },
+    {
+     "n": 2,
+     "reviews": {
+      "security": "N/A",
+      "ux": "N/A",
+      "ui": "N/A",
+      "code": "PASS",
+      "tests": "PASS"
+     }
+    }
+   ],
+   "tests": {
+    "total": 9,
+    "pass": 3,
+    "fail": 0,
+    "blocked": 0,
+    "manual": 6
+   },
+   "decision": "APPROVE",
+   "updated": "2026-11-26T08:45:30Z",
+   "lane": "express"
+  }
+ ]
+}
