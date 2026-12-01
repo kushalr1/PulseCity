@@ -1,0 +1,9 @@
+VERDICT: CHANGES
+
+Code aligns with expected logic: `src/features/city-world/application/city-world-logic.ts` returns only Gurugram `demo` records outside listed health categories, and sets first/repeat/reduced-motion search to 1500/700/0 ms. `city-world-screen.tsx` schedules 450 ms lock, supports immediate Skip, and uses `useReducedMotion()` for immediate reveal. `assets/images/scene/v2/motion-spec.json` specifies same timings, Winter orbiting flakes, City cone, Skip, and reduced-motion behavior.
+
+Reviewed both supplied clips: `~/Downloads/WhatsApp Video 2026-11-26 at 17.50.17.mp4` (79.875 s; Reduce Motion off per owner) and `~/Downloads/WhatsApp Video 2026-11-26 at 17.50.23.mp4` (38.143 s; Reduce Motion on per owner). Clip 1 shows City search cone and Gurugram demo results; Surprise sequence visible around 11–18 s, result by ~18 s. No tap marker/log exposes exact tap, search, or lock boundaries, so AC-1/2 timing and AC-3 Skip response remain UNVERIFIED. Clip 2 shows result appearing within the 20.0–20.5 s sample interval after City World is visible, consistent with reduced motion; no tap instant is shown, so AC-5 is supporting evidence only. Winter Surprise swirl and approved v2.3 reference footage are absent; AC-4 Winter and direct comparison remain UNVERIFIED. AC-6 visual result labels and Gurugram demo places are visible in both clips, but record-level exclusions still rest on code inspection.
+
+Prior `docs/HANDOFF.md` notes `qa-recordings/03-surprise-me.mp4` showed first run ≈1.7 s versus 1.95 s spec and no distinct lock beat. That note predates current dirty source state; supplied clips do not resolve boundaries. Follow-up: fresh tap-marked iPhone recording for first/repeat/Skip, Winter, and reduced motion, plus approved v2.3 reference for comparison.
+
+Scope note: review only; no source or test files changed. Existing working-tree changes were present before review.

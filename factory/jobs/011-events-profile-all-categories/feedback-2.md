@@ -1,0 +1,3 @@
+# Feedback 2 — Reminder failures and Expo Go QA
+
+User requests fixing the six unresolved reminder failures, proving per failure whether introduced by job 011 or already present, and documenting each fix. TC-16 and TC-19 may remain only if confirmed as existing Task 9 failures. Do not run `npx expo run:ios`; launch with `npx expo start`, use Expo Go on the booted iPhone 16e, record via `xcrun simctl io booted recordVideo`, and save four specified journeys in `qa-recordings/`. Compare every recording against approved v2.3 and list differences. Rerun `npm test`; target permits only the two confirmed Task 9 failures.

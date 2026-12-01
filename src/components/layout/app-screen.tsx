@@ -4,16 +4,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, contentMaxWidth, spacing } from '@/constants/theme';
 
-type Props = PropsWithChildren<{ scroll?: boolean; contentStyle?: StyleProp<ViewStyle> }>;
+type Props = PropsWithChildren<{ scroll?: boolean; contentStyle?: StyleProp<ViewStyle>; backgroundColor?: string }>;
 
-export function AppScreen({ children, scroll = true, contentStyle }: Props) {
+export function AppScreen({ children, scroll = true, contentStyle, backgroundColor }: Props) {
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safe, backgroundColor ? { backgroundColor } : null]}>
       {scroll ? (
-        <ScrollView contentContainerStyle={[styles.content, contentStyle]} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.content, backgroundColor ? { backgroundColor } : null, contentStyle]} showsVerticalScrollIndicator={false}>
           <View style={styles.inner}>{children}</View>
         </ScrollView>
-      ) : <View style={[styles.content, styles.inner, contentStyle]}>{children}</View>}
+      ) : <View style={[styles.content, styles.inner, backgroundColor ? { backgroundColor } : null, contentStyle]}>{children}</View>}
     </SafeAreaView>
   );
 }
